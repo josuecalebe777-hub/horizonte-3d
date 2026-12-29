@@ -203,7 +203,7 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
     onQualityChange(quality);
     document.querySelector('#quality-note').textContent =
       quality === 'low' ? 'Prioriza desempenho, reduz a resolução e desativa sombras dinâmicas.' :
-      quality === 'high' ? 'Maior resolução e sombras; pode reduzir o FPS.' :
+      quality === 'high' ? 'Bloom emissivo, maior resolução e sombras; exige mais da GPU.' :
       'Equilíbrio recomendado para começar.';
   });
 
