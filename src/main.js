@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createInterface } from './interface.js';
 import { makeSurfaceMaterial, tileMaterial } from './materials.js';
 import { calculateMovementVector, moveWithAxisSliding } from './movement.mjs';
+import { createPlayerCharacter } from './character.mjs';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -605,23 +606,10 @@ try {
   dune.receiveShadow = true;
   scene.add(dune);
 
-  // Temporary third-person avatar. Detailed rig, clothing and NPC systems are separate milestones.
-  const player = new THREE.Group();
+  // First articulated human avatar: procedural mesh parts and lightweight walk-cycle joints.
+  const avatar = createPlayerCharacter(THREE);
+  const player = avatar.group;
   scene.add(player);
-  const skinMaterial = new THREE.MeshStandardMaterial({ color: 0xb98261, roughness: 0.72 });
-  const shirtMaterial = new THREE.MeshStandardMaterial({ color: 0x344d55, roughness: 0.82 });
-  const pantsMaterial = new THREE.MeshStandardMaterial({ color: 0x26313a, roughness: 0.9 });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.75, 5, 10), shirtMaterial);
-  torso.position.y = 1.45; torso.castShadow = true; player.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 20, 16), skinMaterial);
-  head.position.y = 2.25; head.castShadow = true; player.add(head);
-  const legs = [], arms = [];
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.62, 4, 8), pantsMaterial);
-    leg.position.set(side * 0.2, 0.57, 0); leg.castShadow = true; player.add(leg); legs.push(leg);
-    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.58, 4, 8), skinMaterial);
-    arm.position.set(side * 0.53, 1.48, 0); arm.rotation.z = side * 0.12; arm.castShadow = true; player.add(arm); arms.push(arm);
-  }
   // Spawn on the crossing of the two main avenues so every cardinal direction starts on a clear street.
   player.position.set(0, terrainHeight(0, 0), 0);
   const gameInterface = createInterface({
@@ -753,8 +741,7 @@ try {
         walkTime += Math.hypot(movement.dx, movement.dz);
       }
       player.position.y = terrainHeight(player.position.x, player.position.z);
-      legs.forEach((leg, index) => { leg.rotation.x = moving ? Math.sin(walkTime * 1.55 + index * Math.PI) * 0.55 : 0; });
-      arms.forEach((arm, index) => { arm.rotation.x = moving ? -Math.sin(walkTime * 1.55 + index * Math.PI) * 0.42 : 0; });
+      avatar.updateWalk(walkTime, moving);
     }
 
     target.set(player.position.x, player.position.y + 1.55, player.position.z);
