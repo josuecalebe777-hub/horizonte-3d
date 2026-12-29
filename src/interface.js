@@ -61,9 +61,14 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
     const saved = JSON.parse(localStorage.getItem('horizonte-input-settings-v2') || 'null');
     if (saved && typeof saved === 'object') {
       if (saved.bindings && typeof saved.bindings === 'object') {
-        for (const action of Object.keys(DEFAULT_BINDINGS)) {
-          const code = saved.bindings[action];
-          if (typeof code === 'string' && code.length <= 32) bindings[action] = code;
+        const actions = Object.keys(DEFAULT_BINDINGS);
+        const codes = actions.map(action => saved.bindings[action]);
+        const validCode = code => typeof code === 'string' &&
+          /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Space)$/.test(code);
+        // Ignore stale or duplicated saved mappings instead of letting two
+        // actions compete for the same physical key.
+        if (codes.every(validCode) && new Set(codes).size === actions.length) {
+          bindings = Object.fromEntries(actions.map((action, index) => [action, codes[index]]));
         }
       }
       if (Number.isFinite(saved.sensitivity)) sensitivity = Math.min(2, Math.max(0.5, saved.sensitivity));
@@ -75,7 +80,7 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
 
   function saveSettings() {
     try {
-      localStorage.setItem('horizonte-input-settings-v1', JSON.stringify({ bindings, sensitivity, invertY }));
+      localStorage.setItem('horizonte-input-settings-v2', JSON.stringify({ bindings, sensitivity, invertY }));
     } catch {
       bindingStatus.textContent = 'Preferências ativas apenas nesta sessão.';
     }

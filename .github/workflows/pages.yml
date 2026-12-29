@@ -24,6 +24,8 @@ jobs:
           node --check --input-type=module < src/main.js
           node --check --input-type=module < src/interface.js
           node --check --input-type=module < src/materials.js
+          node --check --input-type=module < src/movement.mjs
+          node --test tests/movement.test.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

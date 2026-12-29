@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createInterface } from './interface.js';
 import { makeSurfaceMaterial, tileMaterial } from './materials.js';
+import { calculateMovementVector, moveWithAxisSliding } from './movement.mjs';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -682,7 +683,7 @@ try {
       0.68
     );
   });
-  addEventListener('keydown', event => {
+  document.addEventListener('keydown', event => {
     if (event.code === 'Escape') {
       if (document.querySelector('.game-panel.open')) gameInterface.close();
       return;
@@ -694,8 +695,14 @@ try {
       event.preventDefault();
     }
   });
-  addEventListener('keyup', event => keys.delete(event.code));
-  addEventListener('blur', () => keys.clear());
+  document.addEventListener('keyup', event => {
+    if (keys.delete(event.code)) event.preventDefault();
+  });
+  const clearPressedKeys = () => keys.clear();
+  window.addEventListener('blur', clearPressedKeys);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearPressedKeys();
+  });
   document.addEventListener('pointerlockerror', () => {
     status.textContent = 'NÃO FOI POSSÍVEL ATIVAR O MOUSE';
     controlsHint.classList.add('visible');
@@ -727,21 +734,23 @@ try {
 
     if (started && pointerLocked && !document.querySelector('.game-panel.open')) {
       const bindings = gameInterface.getBindings();
-      const forward = (keys.has(bindings.forward) ? 1 : 0) - (keys.has(bindings.backward) ? 1 : 0);
-      const sideways = (keys.has(bindings.right) ? 1 : 0) - (keys.has(bindings.left) ? 1 : 0);
-      const inputLength = Math.hypot(forward, sideways) || 1;
+      const direction = calculateMovementVector(keys, bindings, yaw);
       const speed = keys.has(bindings.sprint) ? 9.2 : 5.1;
-      const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * sideways) / inputLength * speed * dt;
-      const dz = (-Math.cos(yaw) * forward + Math.sin(yaw) * sideways) / inputLength * speed * dt;
-      let moving = false;
+      const movement = moveWithAxisSliding(
+        player.position,
+        direction,
+        speed * dt,
+        collides
+      );
+      const moving = movement.moved;
 
-      if (forward || sideways) {
-        const nextX = player.position.x + dx;
-        const nextZ = player.position.z + dz;
-        if (Math.abs(nextX) < 218 && !collides(nextX, player.position.z)) { player.position.x = nextX; moving = true; }
-        if (Math.abs(nextZ) < 218 && !collides(player.position.x, nextZ)) { player.position.z = nextZ; moving = true; }
-        player.rotation.y = Math.atan2(dx, -dz);
-        walkTime += dt * speed;
+      player.position.x = movement.x;
+      player.position.z = movement.z;
+      if (moving) {
+        // Face the actual displacement (including wall-sliding), and drive the
+        // walk cycle by distance travelled so diagonal speed stays consistent.
+        player.rotation.y = Math.atan2(movement.dx, -movement.dz);
+        walkTime += Math.hypot(movement.dx, movement.dz);
       }
       player.position.y = terrainHeight(player.position.x, player.position.z);
       legs.forEach((leg, index) => { leg.rotation.x = moving ? Math.sin(walkTime * 1.55 + index * Math.PI) * 0.55 : 0; });

@@ -19,7 +19,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Emissive bloom | Pass opcional no preset Qualidade; precisa de teste no equipamento-alvo |
 | Água com ondas geométricas suaves | Implementada como primeira animação procedural; não é simulação física |
 | Câmera em terceira pessoa | Orientação corrigida, sensibilidade configurável, zoom e teste de colisão contra edifícios no código |
-| Teclas | WASD/Shift padrão, personalização, armazenamento local e restauração |
+| Teclas e movimento | WASD com oito direções de movimento e dois pares opostos neutros; diagonais normalizadas, colisão com deslizamento por eixo e testes automatizados adicionados |
 | HUD e minimapa | Painéis, zoom, centralização no jogador, marcadores e seta de direção |
 | Personagem | Placeholder de cápsulas/esferas; não é modelo rigado final |
 
@@ -29,6 +29,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 - Rotação do mouse separada do cálculo de movimento e recebida por Pointer Events; ainda precisa de teste real durante caminhada.
 - Testar rotação nos eixos X/Y do mouse, sensibilidade, inversão vertical e colisão da câmera em uso real.
 - Validar teclas customizadas, abertura/fechamento dos painéis, pointer lock e foco da janela.
+- Movimento extraído para função testável: quatro direções cardinais, quatro diagonais, pares opostos que se anulam e deslizamento ao encontrar obstáculos.
 - Alinhar minimapa e mundo 3D em todos os limites da cidade; adicionar destinos e zonas conforme forem construídos.
 
 ### 2. Cidade organizada
