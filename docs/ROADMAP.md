@@ -12,11 +12,11 @@ Este documento distingue o que está no código do que ainda depende de implemen
 | Malha de ruas secundárias e calçadas | Implementada nesta etapa; validar visualmente |
 | Superbloco reservado para shopping e estacionamento | Implementado como organização espacial |
 | Materiais procedurais de cor, normal e rugosidade | Implementados para terreno, ruas, calçadas, fachadas e telhados |
-| Instanciamento | Usado para árvores e janelas repetidas |
+| Instanciamento | Usado para árvores, janelas repetidas e postes/luminárias de rua |
 | Shadow mapping e PCF soft shadows | Configurados |
 | Iluminação hemisférica e direcional | Configurada |
 | Color grading básico | Tone mapping ACES e exposição |
-| HUD, controles e mapa esquemático | Protótipo implementado |
+| HUD, controles e mapa esquemático com destinos nomeados | Protótipo implementado |
 | Personagem | Placeholder geométrico, não é modelo final |
 
 ## Fases de desenvolvimento
