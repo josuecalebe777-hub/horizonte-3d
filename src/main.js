@@ -325,11 +325,15 @@ try {
       lampTransform.updateMatrix();
       armBatch.setMatrixAt(index, lampTransform.matrix);
       lampTransform.position.set(lamp.x, 4.48, lamp.z);
+      lampTransform.rotation.set(0, lamp.rotation, 0);
       lampTransform.scale.set(1.0, 0.36, 1.55);
+      lampTransform.translateZ(-1.38);
       lampTransform.updateMatrix();
       bodyBatch.setMatrixAt(index, lampTransform.matrix);
-      lampTransform.position.set(lamp.x, 4.33, lamp.z - Math.cos(lamp.rotation) * 1.38);
+      lampTransform.position.set(lamp.x, 4.33, lamp.z);
+      lampTransform.rotation.set(0, lamp.rotation, 0);
       lampTransform.scale.set(1.05, 0.24, 1.55);
+      lampTransform.translateZ(-1.38);
       lampTransform.updateMatrix();
       diffuserBatch.setMatrixAt(index, lampTransform.matrix);
     });

@@ -6,7 +6,7 @@ function addMesh(THREE, parent, geometry, material, position = [0, 0, 0], rotati
   mesh.position.set(...position);
   mesh.rotation.set(...rotation);
   mesh.scale.set(...scale);
-  mesh.castShadow = true;
+  mesh.castShadow = false;
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
@@ -32,7 +32,9 @@ function makeRoofSlope(THREE, points, material, parent) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
   geometry.computeVertexNormals();
-  return addMesh(THREE, parent, geometry, material);
+  const roof = addMesh(THREE, parent, geometry, material);
+  roof.castShadow = true;
+  return roof;
 }
 
 function addWindow(THREE, parent, x, y, z, width, height, facing, materials, balcony = false) {
@@ -216,6 +218,7 @@ export function createArchitecturalBuilding(THREE, {
   });
   shellGeometry.rotateX(-Math.PI / 2);
   const shell = addMesh(THREE, group, shellGeometry, materials.body);
+  shell.castShadow = true;
   addFacadeDetails(THREE, group, width, depth, height, floors, materials, variant);
 
   const front = depth / 2 + 0.08;
@@ -271,7 +274,7 @@ function loftGeometry(THREE, sections) {
       const current = s * ring;
       for (let i = 0; i < ring; i++) {
         const next = (i + 1) % ring;
-        indices.push(previous + i, current + i, current + next, previous + i, current + next, previous + next);
+        indices.push(previous + i, current + next, current + i, previous + i, previous + next, current + next);
       }
     }
   });
@@ -286,7 +289,7 @@ function loftGeometry(THREE, sections) {
 function addPoly(THREE, parent, vertices, material) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices.flat(), 3));
-  geometry.setIndex(vertices.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2]);
+  geometry.setIndex(vertices.length === 4 ? [0, 2, 1, 0, 3, 2] : [0, 2, 1]);
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, material);
   mesh.material = material;
@@ -315,6 +318,7 @@ export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan' } = {})
     [2.10, 0.70 * widthScale, 0.30, 0.69, 0.84]
   ].map(([z, w, base, shoulder, top]) => [z, w, base, shoulder, top * heightScale])), paint);
   hull.material = paint;
+  hull.castShadow = true;
 
   // Raised passenger cabin with sloping windscreen and rear glass, not a second rectangular box.
   const cabinSections = [
@@ -345,10 +349,13 @@ export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan' } = {})
     }
     addMesh(THREE, group, new THREE.BoxGeometry(0.028, 0.44, 0.035), chrome, [side * 0.92 * widthScale, 0.83, 0.0]);
   }
-  addPoly(THREE, group, [
+  glass.side = THREE.DoubleSide;
+  sideGlassMaterial.side = THREE.DoubleSide;
+  const cabin = addPoly(THREE, group, [
     [-0.58 * widthScale, 1.13, -1.42], [0.58 * widthScale, 1.13, -1.42],
     [0.57 * widthScale, 1.52 * heightScale, -0.91], [-0.57 * widthScale, 1.52 * heightScale, -0.91]
   ], glass);
+  cabin.castShadow = true;
   addPoly(THREE, group, [
     [-0.56 * widthScale, 1.13, 1.30], [0.56 * widthScale, 1.13, 1.30],
     [0.54 * widthScale, 1.46 * heightScale, 0.87], [-0.54 * widthScale, 1.46 * heightScale, 0.87]
