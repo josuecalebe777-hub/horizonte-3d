@@ -111,6 +111,39 @@ try {
   // to run the extra post-processing passes in the default profile.
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
+  const godRaysPass = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      uSunUv: { value: new THREE.Vector2(0.72, 0.22) },
+      uIntensity: { value: 0 },
+      uTint: { value: new THREE.Color(0xffd7a6) }
+    },
+    vertexShader: `varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D tDiffuse;
+      uniform vec2 uSunUv;
+      uniform float uIntensity;
+      uniform vec3 uTint;
+      varying vec2 vUv;
+      void main() {
+        vec4 base = texture2D(tDiffuse, vUv);
+        vec2 stepUv = (uSunUv - vUv) * 0.018;
+        vec2 sampleUv = vUv;
+        float illumination = 0.0;
+        float decay = 1.0;
+        for (int i = 0; i < 12; i++) {
+          sampleUv += stepUv;
+          vec3 sampleColor = texture2D(tDiffuse, clamp(sampleUv, vec2(0.002), vec2(0.998))).rgb;
+          float brightness = max(max(sampleColor.r, sampleColor.g), sampleColor.b);
+          float sunMask = smoothstep(0.72, 1.0, brightness);
+          illumination += sunMask * decay;
+          decay *= 0.91;
+        }
+        base.rgb += uTint * (illumination / 12.0) * uIntensity;
+        gl_FragColor = base;
+      }`
+  });
+  composer.addPass(godRaysPass);
   const gtaoPass = new GTAOPass(scene, camera, innerWidth, innerHeight);
   gtaoPass.output = GTAOPass.OUTPUT.Default;
   gtaoPass.updateGtaoMaterial({ radius: 0.32, distanceExponent: 1.2, thickness: 0.08, scale: 1.0, samples: 8 });
@@ -586,7 +619,7 @@ try {
     { x: 3.3, z: 148, direction: -1, speed: 3.7, color: 0xd6d0c5, style: 'sedan' }
   ];
   for (const traffic of trafficVehicles) {
-    traffic.vehicle = createVehicle(THREE, { color: traffic.color, style: traffic.style });
+    traffic.vehicle = createVehicle(THREE, { color: traffic.color, style: traffic.style, headlightBeams: true });
     traffic.vehicle.group.position.set(traffic.x, terrainHeight(traffic.x, traffic.z) + 0.08, traffic.z);
     traffic.vehicle.group.rotation.y = traffic.direction > 0 ? Math.PI : 0;
     traffic.sprayTimer = 0;
@@ -938,6 +971,8 @@ try {
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(innerWidth, innerHeight);
       bloomPass.strength = quality === 'high' ? 0.32 : quality === 'medium' ? 0.12 : 0;
+      godRaysPass.uniforms.uIntensity.value = quality === 'high' ? 0.065 : 0;
+      for (const traffic of trafficVehicles) traffic.vehicle.volumetricBeams.visible = quality !== 'low';
       bloomPass.radius = quality === 'high' ? 0.42 : 0.25;
       gtaoPass.blendIntensity = quality === 'high' ? 0.86 : quality === 'medium' ? 0.42 : 0;
       directionalBlurPass.uniforms.uStrength.value = 0;
@@ -1163,6 +1198,15 @@ try {
     // AO and a restrained emissive bloom are part of the balanced preset too.
     // Directional screen blur is reserved for the quality preset and only when a car is close.
     camera.updateMatrixWorld();
+    const projectedSun = sun.position.clone().project(camera);
+    const sunVisible = projectedSun.z > -1 && projectedSun.z < 1 &&
+      Math.abs(projectedSun.x) < 1.2 && Math.abs(projectedSun.y) < 1.2;
+    godRaysPass.uniforms.uSunUv.value.set(
+      THREE.MathUtils.clamp(projectedSun.x * 0.5 + 0.5, 0, 1),
+      THREE.MathUtils.clamp(projectedSun.y * 0.5 + 0.5, 0, 1)
+    );
+    godRaysPass.uniforms.uIntensity.value =
+      activeGraphicsQuality === 'high' && sunVisible ? 0.065 : 0;
     let nearestTraffic = null;
     let nearestTrafficDistance = Infinity;
     for (const traffic of trafficVehicles) {

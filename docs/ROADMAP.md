@@ -18,7 +18,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Iluminação hemisférica/direcional e tone mapping ACES | Configurados |
 | Ambient occlusion | GTAO screen-space no preset Equilibrado e Qualidade, com intensidade maior no preset superior; precisa de avaliação visual/FPS no equipamento-alvo |
 | Emissive bloom | Bloom moderado no preset Equilibrado e mais forte no preset Qualidade; precisa de teste no equipamento-alvo |
-| Água | Malha com ondas animadas, Fresnel, glints, crest highlights e espuma procedural na zona de arrebentação; ainda não é simulação física de fluidos |\n| Reflexos planares | Um espelho planar pequeno em poça da avenida para refletir veículos/ambiente; limitado a uma área por custo |\n| Partículas | Pool de partículas reutilizável para spray de pneus quando os carros atravessam a faixa molhada |\n| Motion blur | Desfoque direcional sutil de tela no preset Qualidade quando um carro está visível e próximo; efeito de câmera, não blur isolado por objeto |
+| Água | Malha com ondas animadas, Fresnel, glints, crest highlights e espuma procedural na zona de arrebentação; ainda não é simulação física de fluidos |\n| Reflexos planares | Um espelho planar pequeno em poça da avenida para refletir veículos/ambiente; limitado a uma área por custo |\n| Partículas | Pool de partículas reutilizável para spray de pneus quando os carros atravessam a faixa molhada |\n| God rays | Radial light shafts em screen-space a partir da posição projetada do sol, somente no preset Qualidade; aproximação sem reconstrução de profundidade/oclusão física |\n| Volumetric light | Cones translúcidos e SpotLights dianteiros nos veículos em movimento, limitados ao preset Equilibrado/Qualidade |\n| Motion blur | Desfoque direcional sutil de tela no preset Qualidade quando um carro está visível e próximo; efeito de câmera, não blur isolado por objeto |
 | Câmera em terceira pessoa | Orientação corrigida, sensibilidade configurável, zoom e teste de colisão contra edifícios no código |
 | Teclas e movimento | WASD com oito direções, diagonais normalizadas, colisão com deslizamento por eixo e testes automatizados |
 | Pulo | Espaço com gravidade, arco vertical, aterrissagem e animação sincronizada com a duração física; Jump para salto parado/caminhando e RunningJump somente ao saltar correndo |
@@ -64,7 +64,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 - GTAO screen-space está nos presets Equilibrado e Qualidade; calibrar custo e aparência e considerar AO baked nos modelos estáticos.
 - Bloom já existe somente no preset Qualidade; ajustar a intensidade após teste visual.
 - Reflexos da água e planar reflections em superfícies selecionadas; a primeira poça com planar reflection já foi integrada.
-- Partículas de spray de pneus já usam pool de pontos com movimento e gravidade; ampliar para chuva/poças. Motion blur direcional leve já existe no preset Qualidade. Luz volumétrica/God rays e wet cloth continuam pendentes.
+- Partículas de spray de pneus já usam pool de pontos com movimento e gravidade; ampliar para chuva/poças. Motion blur direcional leve e God rays screen-space estão no preset Qualidade. Cones volumétricos e SpotLights dianteiros estão nos carros em movimento. SSS, luz volumétrica ambiental em postes/sol e wet cloth continuam pendentes.
 - Subsurface scattering, translucência e clearcoat em materiais específicos, não globalmente.
 - Calibrar temperatura de cor, falloff, practical lights e bounce light.
 

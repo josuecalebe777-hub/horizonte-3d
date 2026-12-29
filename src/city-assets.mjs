@@ -331,7 +331,7 @@ function addPoly(THREE, parent, vertices, material) {
   return mesh;
 }
 
-export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan' } = {}) {
+export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan', headlightBeams = false } = {}) {
   const group = new THREE.Group();
   const heightScale = style === 'suv' ? 1.14 : style === 'hatch' ? 0.91 : 1;
   const widthScale = style === 'suv' ? 1.06 : style === 'hatch' ? 0.96 : 1;
@@ -400,6 +400,39 @@ export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan' } = {})
   addMesh(THREE, group, new THREE.BoxGeometry(0.62, 0.10, 0.035), dark, [0, 0.42, -2.15]);
   addMesh(THREE, group, new THREE.BoxGeometry(0.30, 0.13, 0.07), chrome, [0, 0.48, -2.18]);
   addMesh(THREE, group, new THREE.BoxGeometry(0.32, 0.15, 0.08), dark, [0, 0.40, 2.08]);
+  const volumetricBeams = new THREE.Group();
+  group.add(volumetricBeams);
+  if (headlightBeams) {
+    const beamGeometry = new THREE.ConeGeometry(1.32, 7.2, 24, 1, true);
+    const beamMaterial = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: `varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec2 vUv;
+        void main() {
+          float edgeFade = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
+          float lengthFade = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
+          float beam = edgeFade * lengthFade * 0.062;
+          gl_FragColor = vec4(1.0, 0.84, 0.57, beam);
+        }`
+    });
+    for (const side of [-1, 1]) {
+      const beam = new THREE.Mesh(beamGeometry, beamMaterial);
+      beam.position.set(side * 0.53, 0.75, -5.55);
+      beam.rotation.x = Math.PI / 2;
+      beam.renderOrder = 1;
+      volumetricBeams.add(beam);
+
+      const headlightSpot = new THREE.SpotLight(0xffe4bf, 1.7, 19, Math.PI / 8, 0.88, 1.8);
+      headlightSpot.position.set(side * 0.53, 0.76, -2.05);
+      headlightSpot.target.position.set(side * 0.55, 0.18, -15.5);
+      headlightSpot.castShadow = false;
+      group.add(headlightSpot, headlightSpot.target);
+    }
+  }
   for (const side of [-1, 1]) {
     addMesh(THREE, group, new THREE.SphereGeometry(0.18, 12, 8), headlamp, [side * 0.55, 0.77, -2.04], [0, 0, 0], [1.0, 0.62, 0.42]);
     addMesh(THREE, group, new THREE.SphereGeometry(0.17, 12, 8), taillamp, [side * 0.54, 0.73, 2.02], [0, 0, 0], [1.0, 0.78, 0.40]);
@@ -459,5 +492,5 @@ export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan' } = {})
   // A discreet rear deck lip and lower diffuser give the sports-sedan silhouette a finished tail.
   addMesh(THREE, group, new THREE.BoxGeometry(1.25, 0.10, 0.28), paint, [0, 0.89, 1.82]);
   addMesh(THREE, group, new THREE.BoxGeometry(1.18, 0.12, 0.14), dark, [0, 0.32, 2.02]);
-  return { group, shell: hull, wheels: wheelAssemblies, halfWidth: 1.08 * widthScale, halfLength: 2.18 };
+  return { group, shell: hull, wheels: wheelAssemblies, volumetricBeams, halfWidth: 1.08 * widthScale, halfLength: 2.18 };
 }
