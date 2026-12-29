@@ -23,8 +23,10 @@ const welcome = document.querySelector('#welcome');
 const startButton = document.querySelector('#start');
 const controlsHint = document.querySelector('#controls');
 const crosshair = document.querySelector('#crosshair');
+let startupStage = 'carregando os módulos do jogo';
 
 try {
+  startupStage = 'criando o contexto WebGL2 e o renderer';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
   renderer.setSize(innerWidth, innerHeight);
@@ -34,6 +36,7 @@ try {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
 
+  startupStage = 'criando a cena 3D e o ambiente';
   const scene = new THREE.Scene();
 
   // Procedural equirectangular sky: used as both the visible backdrop and a
@@ -109,6 +112,7 @@ try {
 
   // Bloom is opt-in in the Quality preset so integrated GPUs are not forced
   // to run the extra post-processing passes in the default profile.
+  startupStage = 'configurando o renderizador e os efeitos gráficos';
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const godRaysPass = new ShaderPass({
@@ -222,6 +226,7 @@ try {
     return relief * flatten * zoneFactor;
   }
 
+  startupStage = 'gerando o terreno procedural';
   const terrainGeometry = new THREE.PlaneGeometry(460, 460, 150, 150);
   terrainGeometry.rotateX(-Math.PI / 2);
   const terrainPositions = terrainGeometry.attributes.position;
@@ -326,6 +331,7 @@ try {
     addHorizontalStreet(line);
   }
 
+  startupStage = 'construindo as ruas, o asfalto e a reflexão da poça';
   // A single deliberately small planar reflector demonstrates the wet-road response
   // without turning the whole city into an expensive mirror.
   const roadPuddle = new Reflector(new THREE.CircleGeometry(1, 40), {
@@ -444,6 +450,7 @@ try {
     scene.add(support);
   }
 
+  startupStage = 'construindo os prédios e as fachadas';
   const palette = [0xc8bba8, 0xb6c5c4, 0xd4c9b7, 0x8e9e9a, 0xd2b99f, 0x9eafb9, 0xded8cc];
   const buildingMaterials = palette.map((color, index) => makeSurfaceMaterial(THREE, {
     baseColor: color, seed: 40 + index, scale: 5, roughness: 0.86,
@@ -587,6 +594,7 @@ try {
     scene.add(bands);
   }
 
+  startupStage = 'gerando os carros estacionados e o tráfego';
   // A mixed fleet gives the first neighbourhood a lived-in scale.
   const parkedVehicles = [];
   const parkedCarSpecs = [
@@ -698,6 +706,7 @@ try {
     sprayGeometry.attributes.aSize.needsUpdate = true;
   }
 
+  startupStage = 'construindo o shopping e os pontos de referência';
   // Shopping Central: exterior three-floor massing, glazed bands and parking study.
   const mallX = -74, mallZ = -65, mallBase = terrainHeight(-74, -65);
   const mall = new THREE.Mesh(new THREE.BoxGeometry(70, 15, 46), new THREE.MeshStandardMaterial({ color: 0xbab8ae, roughness: 0.62 }));
@@ -802,6 +811,7 @@ try {
   crowns.castShadow = true;
   scene.add(trunks, crowns);
 
+  startupStage = 'instanciando árvores e vegetação';
   // Instanced tropical street trees fill the sidewalks around the first avenues.
   // The canopy is split into overlapping leaf masses to avoid the single-sphere look.
   const streetTreeSpots = [];
@@ -875,6 +885,7 @@ try {
   }
   if (streetTreeSpots.length) scene.add(streetTrunks, streetLeavesA, streetLeavesB, streetLeavesC);
 
+  startupStage = 'criando a praia, o mar e os materiais costeiros';
   // Coastal materials and a subdivided water surface with gentle, animated wind waves.
   const sandMaterial = makeSurfaceMaterial(THREE, {
     baseColor: 0xd7c29a, seed: 91, scale: 8, roughness: 0.98,
@@ -953,6 +964,7 @@ try {
   dune.receiveShadow = true;
   scene.add(dune);
 
+  startupStage = 'criando o personagem do jogador';
   // Original in-project character is the active player model.
   // Its face, eyes and chest details point along local -Z, matching the movement yaw.
   // Keep external GLBs out of the player root until their forward axis is visually validated.
@@ -963,6 +975,7 @@ try {
   status.textContent = 'PERSONAGEM ORIGINAL · RIG PROCEDURAL';
   // Spawn on the crossing of the two main avenues so every cardinal direction starts on a clear street.
   player.position.set(0, terrainHeight(0, 0), 0);
+  startupStage = 'configurando a interface, controles e câmera';
   const gameInterface = createInterface({
     renderer,
     player,
@@ -1231,6 +1244,7 @@ try {
     if (activeGraphicsQuality === 'low') renderer.render(scene, camera);
     else composer.render();
   }
+  startupStage = 'preparando o primeiro quadro 3D';
   requestAnimationFrame(animate);
 
   addEventListener('resize', () => {
@@ -1247,5 +1261,7 @@ try {
   console.error(error);
   loading.classList.add('done');
   errorBox.hidden = false;
-  errorBox.textContent = 'Não foi possível iniciar o 3D: ' + error.message + '. Confira WebGL2 e conexão com a biblioteca Three.js.';
+  const message = error?.message || String(error);
+  const stack = typeof error?.stack === 'string' ? error.stack.split('\\n').slice(0, 7).join('\\n') : '';
+  errorBox.textContent = `Não foi possível iniciar o 3D.\\nEtapa: ${startupStage}\\nErro: ${message}${stack ? `\\n\\nDetalhes técnicos:\\n${stack}` : ''}`;
 }
