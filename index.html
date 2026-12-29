@@ -8,32 +8,45 @@
   <title>Horizonte 3D</title>
   <link rel="stylesheet" href="./src/style.css">
   <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-      }
-    }
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
   </script>
 </head>
 <body>
   <main id="game">
     <canvas id="world" aria-label="Mundo 3D de Horizonte"></canvas>
     <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark">H</span>
-        <span><strong>HORIZONTE</strong><small>CIDADE ABERTA · PRÉ-ALPHA</small></span>
-      </div>
+      <div class="brand"><span class="brand-mark">H</span><span><strong>HORIZONTE</strong><small>CIDADE ABERTA · PRÉ-ALPHA</small></span></div>
       <div class="top-status"><span class="status-dot"></span><span id="status">INICIANDO MOTOR 3D</span></div>
     </header>
-
     <section class="welcome" id="welcome">
       <div class="eyebrow">UMA CIDADE, NOVOS HORIZONTES</div>
       <h1>Explore<br><em>Horizonte.</em></h1>
-      <p>Uma cidade fictícia inspirada no litoral potiguar. Esta primeira etapa estabelece o mundo 3D, a arquitetura, o relevo e a movimentação em terceira pessoa.</p>
+      <p>Uma cidade fictícia inspirada no litoral potiguar. Explore a primeira área 3D e acompanhe a evolução do mundo.</p>
       <button id="start">ENTRAR NA CIDADE <span>↗</span></button>
       <div class="key-note">W A S D · MOVER &nbsp;&nbsp; MOUSE · CÂMERA &nbsp;&nbsp; SHIFT · CORRER</div>
     </section>
-
+    <nav class="game-nav" id="game-nav" aria-label="Menu do jogo">
+      <button class="nav-button" id="btn-map" data-panel="map" aria-expanded="false">◫ <span>MAPA</span></button>
+      <button class="nav-button" id="btn-settings" data-panel="settings" aria-expanded="false">⚙ <span>GRÁFICOS</span></button>
+      <button class="nav-button" id="btn-help" data-panel="help" aria-expanded="false">? <span>CONTROLES</span></button>
+    </nav>
+    <section class="game-panel" id="map-panel" aria-label="Mapa da cidade">
+      <div class="panel-heading"><div><small>NAVEGAÇÃO</small><h2>Mapa da cidade</h2></div><button class="panel-close" data-close-panel aria-label="Fechar">×</button></div>
+      <canvas id="mini-map" width="320" height="260"></canvas>
+      <div class="map-legend"><span><i class="player-key"></i>Você</span><span><i class="mall-key"></i>Shopping</span><span><i class="stadium-key"></i>Arena</span></div>
+      <p class="panel-note">Mapa esquemático da área inicial; será expandido conforme os bairros forem construídos.</p>
+    </section>
+    <section class="game-panel" id="settings-panel" aria-label="Configurações gráficas">
+      <div class="panel-heading"><div><small>DESEMPENHO</small><h2>Configurações</h2></div><button class="panel-close" data-close-panel aria-label="Fechar">×</button></div>
+      <label for="quality">Qualidade gráfica</label>
+      <select id="quality"><option value="low">Desempenho</option><option value="medium" selected>Equilibrado</option><option value="high">Qualidade</option></select>
+      <p class="panel-note" id="quality-note">Equilíbrio recomendado para começar.</p>
+    </section>
+    <section class="game-panel" id="help-panel" aria-label="Ajuda e controles">
+      <div class="panel-heading"><div><small>JOGABILIDADE</small><h2>Controles</h2></div><button class="panel-close" data-close-panel aria-label="Fechar">×</button></div>
+      <dl class="key-list"><div><dt>W A S D</dt><dd>Movimentar</dd></div><div><dt>SHIFT</dt><dd>Correr</dd></div><div><dt>MOUSE</dt><dd>Girar câmera</dd></div><div><dt>ESC</dt><dd>Liberar cursor</dd></div><div><dt>CLIQUE</dt><dd>Retomar câmera</dd></div></dl>
+      <p class="panel-note">Veículos, interação e remapeamento de teclas serão adicionados em etapas futuras.</p>
+    </section>
     <div class="crosshair" id="crosshair"></div>
     <div class="controls" id="controls"><b>WASD</b> MOVER <i></i> <b>MOUSE</b> CÂMERA <i></i> <b>ESC</b> LIBERAR CURSOR</div>
     <div class="loading" id="loading"><div class="spinner"></div><span>PREPARANDO O MUNDO 3D</span></div>
