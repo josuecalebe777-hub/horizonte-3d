@@ -9,12 +9,15 @@ Este documento distingue o que está no código do que ainda depende de implemen
 | Mundo 3D em perspectiva | Implementado |
 | Relevo procedural por ruído | Implementado |
 | Avenidas, viaduto e primeiros edifícios | Protótipo |
-| Malha de ruas secundárias e calçadas | Implementada nesta etapa; validar visualmente |
+| Malha de ruas secundárias, calçadas e superquadra reservada ao shopping | Implementada nesta etapa; validar visualmente |
+| Distribuição de edifícios por padrões de lotes (1, 2 ou 3 volumes por quadra) | Implementada; validar distâncias e colisões |
+| Postes e luminárias repetidos por instancing | Implementados com superfícies emissivas decorativas |
 | Superbloco reservado para shopping e estacionamento | Implementado como organização espacial |
 | Materiais procedurais de cor, normal e rugosidade | Implementados para terreno, ruas, calçadas, fachadas e telhados |
 | Instanciamento | Usado para árvores, janelas repetidas e postes/luminárias de rua |
 | Shadow mapping e PCF soft shadows | Configurados |
 | Iluminação hemisférica e direcional | Configurada |
+| Céu procedural e textura equiretangular como fonte de ambiente PBR | Implementados como aproximação inicial; ainda não é um HDRI fotográfico |
 | Color grading básico | Tone mapping ACES e exposição |
 | HUD, controles e mapa esquemático com destinos nomeados | Protótipo implementado |
 | Personagem | Placeholder geométrico, não é modelo final |
@@ -47,7 +50,7 @@ Este documento distingue o que está no código do que ainda depende de implemen
 - Ciclo de iluminação e clima; chuva somente com custo gráfico controlado.
 
 ### 5. Renderização avançada
-- HDRI ou céu procedural com iluminação de ambiente calibrada.
+- HDRI fotográfico/licenciado ou céu procedural calibrado em alta faixa dinâmica (a atual textura procedural é apenas uma base inicial).
 - Ambient occlusion (preferir solução de baixo custo ou baked quando apropriado).
 - Bloom e iluminação emissiva.
 - Reflexos de água e superfícies molhadas; planar reflections somente em áreas selecionadas.
