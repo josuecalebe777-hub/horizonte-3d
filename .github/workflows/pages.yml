@@ -19,6 +19,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate JavaScript modules
+        run: |
+          node --check --input-type=module < src/main.js
+          node --check --input-type=module < src/interface.js
+          node --check --input-type=module < src/materials.js
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
