@@ -11,6 +11,8 @@ Jogo 3D de exploração urbana para navegador, em uma cidade fictícia inspirada
 - Árvores e janelas repetidas com instanciamento.
 - Interface inicial com mapa esquemático, ajuda e três níveis de qualidade.
 - Materiais procedurais com mapas de cor, normal e rugosidade para terreno, ruas, calçadas, fachadas e telhados.
+- Céu procedural com textura equiretangular também usada como fonte inicial de ambiente/reflexos PBR.
+- Malha viária secundária, quadras com padrões de lotes, superquadra para o shopping e luminárias instanciadas.
 - Sombras mapeadas com filtro PCF suave, iluminação hemisférica/direcional, fog e tone mapping ACES.
 
 ## Construção do mundo
