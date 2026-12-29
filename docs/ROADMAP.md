@@ -9,16 +9,22 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Mundo 3D em perspectiva e terreno procedural | Implementados |
 | Avenidas, ruas secundárias, calçadas e quadras | Primeira malha implementada; corredores das duas avenidas principais ficam livres de edifícios/colliders e o ponto inicial está no cruzamento |
 | Superquadra do Shopping Central/estacionamento e superquadra do parque | Reservas espaciais implementadas |
-| Edifícios distribuídos por padrões de lotes | Arquitetura procedural de proximidade: fachadas chanfradas, janelas profundas, esquadrias, portas, portões ripados, varandas, guarda-corpos, toldos, platibandas, telhados inclinados com linhas de telha, caixas d'água e condensadoras; silhuetas distantes continuam em LOD simplificado |
+| Edifícios distribuídos por padrões de lotes | Modelos arquitetônicos detalhados até 90 m do centro, com LOD simplificado além disso. Arquitetura procedural de proximidade: fachadas chanfradas, janelas profundas, esquadrias, portas, portões ripados, varandas, guarda-corpos, toldos, platibandas, telhados inclinados com linhas de telha, caixas d'água e condensadoras; silhuetas distantes continuam em LOD simplificado |
 | Postes e luminárias instanciados | Modelos instanciados com base metálica, poste cônico, braço curvo, corpo da luminária e difusor emissivo |
-| Árvores e janelas repetidas por instancing | Implementados; vegetação do parque usa lotes instanciados |\n| Veículos | Modelos procedurais detalhados com carroceria loft, cabine inclinada, vidros, para-brisa, faróis, lanternas, para-choques, retrovisores, rodas e aros; carros estacionados e tráfego simples na avenida |
+| Árvores e janelas repetidas por instancing | Implementados; vegetação do parque e árvores de rua usam lotes instanciados com copas em camadas |
+| Veículos | Modelos procedurais detalhados com carroceria loft, cabine inclinada, vidros, para-brisa, faróis, lanternas, para-choques, retrovisores, rodas e aros; carros estacionados e tráfego simples na avenida |
 | Asfalto PBR | Mapas procedurais separados de albedo, normal derivada de altura e roughness; ruído multiescala, agregado, fissuras finas, trilhas de pneus e manchas úmidas com roughness reduzida |
 | Céu e ambiente | HDRI real CC0 Kloppenheim 05 (1K) carregado do Poly Haven com PMREM; céu procedural permanece como fallback |
 | Shadow mapping e PCF soft shadows | Configurados; qualidade visual ainda precisa de avaliação |
 | Iluminação hemisférica/direcional e tone mapping ACES | Configurados |
 | Ambient occlusion | GTAO screen-space no preset Equilibrado e Qualidade, com intensidade maior no preset superior; precisa de avaliação visual/FPS no equipamento-alvo |
 | Emissive bloom | Bloom moderado no preset Equilibrado e mais forte no preset Qualidade; precisa de teste no equipamento-alvo |
-| Água | Malha com ondas animadas, Fresnel, glints, crest highlights e espuma procedural na zona de arrebentação; ainda não é simulação física de fluidos |\n| Reflexos planares | Um espelho planar pequeno em poça da avenida para refletir veículos/ambiente; limitado a uma área por custo |\n| Partículas | Pool de partículas reutilizável para spray de pneus quando os carros atravessam a faixa molhada |\n| God rays | Radial light shafts em screen-space a partir da posição projetada do sol, somente no preset Qualidade; aproximação sem reconstrução de profundidade/oclusão física |\n| Volumetric light | Cones translúcidos e SpotLights dianteiros nos veículos em movimento, limitados ao preset Equilibrado/Qualidade |\n| Motion blur | Desfoque direcional sutil de tela no preset Qualidade quando um carro está visível e próximo; efeito de câmera, não blur isolado por objeto |
+| Água | Malha com ondas animadas, Fresnel, glints, crest highlights e espuma procedural na zona de arrebentação; ainda não é simulação física de fluidos |
+| Reflexos planares | Um espelho planar pequeno em poça da avenida para refletir veículos/ambiente; limitado a uma área por custo |
+| Partículas | Pool de partículas reutilizável para spray de pneus quando os carros atravessam a faixa molhada |
+| God rays | Radial light shafts em screen-space a partir da posição projetada do sol, somente no preset Qualidade; aproximação sem reconstrução de profundidade/oclusão física |
+| Volumetric light | Cones translúcidos e SpotLights dianteiros nos veículos em movimento, limitados ao preset Equilibrado/Qualidade |
+| Motion blur | Desfoque direcional sutil de tela no preset Qualidade quando um carro está visível e próximo; efeito de câmera, não blur isolado por objeto |
 | Câmera em terceira pessoa | Orientação corrigida, sensibilidade configurável, zoom e teste de colisão contra edifícios no código |
 | Teclas e movimento | WASD com oito direções, diagonais normalizadas, colisão com deslizamento por eixo e testes automatizados |
 | Pulo | Espaço com gravidade, arco vertical, aterrissagem e animação sincronizada com a duração física; Jump para salto parado/caminhando e RunningJump somente ao saltar correndo |
