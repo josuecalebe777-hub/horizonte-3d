@@ -584,6 +584,12 @@ try {
     }
   });
   addEventListener('keyup', event => keys.delete(event.code));
+  addEventListener('blur', () => keys.clear());
+  document.addEventListener('pointerlockerror', () => {
+    status.textContent = 'NÃO FOI POSSÍVEL ATIVAR O MOUSE';
+    controlsHint.classList.add('visible');
+  });
+  document.addEventListener('contextmenu', event => event.preventDefault());
   function collides(x, z) {
     return colliders.some(c => Math.abs(x - c.x) < c.halfX + 0.62 && Math.abs(z - c.z) < c.halfZ + 0.62);
   }
@@ -635,7 +641,7 @@ try {
     cameraRaycaster.far = desiredDistance;
     const cameraHits = cameraRaycaster.intersectObjects(cameraBlockers, false);
     if (cameraHits.length) {
-      const safeDistance = Math.max(2.2, cameraHits[0].distance - 0.35);
+      const safeDistance = Math.max(1.45, cameraHits[0].distance - 0.35);
       desiredCamera.copy(target).addScaledVector(cameraDirection, safeDistance);
     }
 
