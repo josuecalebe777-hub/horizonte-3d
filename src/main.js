@@ -321,6 +321,8 @@ try {
   const colliders = [];
   const cameraBlockers = [];
   const windowInstances = [];
+  const windowFrameInstances = [];
+  const facadeBandInstances = [];
   const windowGeometry = new THREE.BoxGeometry(2.0, 1.05, 0.08);
   function addBuilding(x, z, width, depth, height, variant = 0, includeCollider = true) {
     const base = terrainHeight(x, z);
@@ -346,9 +348,17 @@ try {
       for (const side of [-1, 1]) {
         const windowX = x + side * width * 0.27;
         const windowY = base + 1.8 + floor * 3.1;
-        windowInstances.push({ x: windowX, y: windowY, z: z + depth / 2 + 0.05, ry: 0 });
-        windowInstances.push({ x: windowX, y: windowY, z: z - depth / 2 - 0.05, ry: Math.PI });
+        const frontZ = z + depth / 2;
+        const backZ = z - depth / 2;
+        windowInstances.push({ x: windowX, y: windowY, z: frontZ + 0.05, ry: 0 });
+        windowInstances.push({ x: windowX, y: windowY, z: backZ - 0.05, ry: Math.PI });
+        windowFrameInstances.push({ x: windowX, y: windowY, z: frontZ + 0.018, ry: 0 });
+        windowFrameInstances.push({ x: windowX, y: windowY, z: backZ - 0.018, ry: Math.PI });
       }
+      // Thin projecting floor bands create readable architectural rhythm.
+      const bandY = base + 0.48 + floor * 3.2;
+      facadeBandInstances.push({ x, y: bandY, z: z + depth / 2 + 0.12, sx: width + 0.18, sy: 0.12, sz: 0.22 });
+      facadeBandInstances.push({ x, y: bandY, z: z - depth / 2 - 0.12, sx: width + 0.18, sy: 0.12, sz: 0.22 });
     }
     if (includeCollider) colliders.push({ x, z, halfX: width / 2, halfZ: depth / 2 });
     return body;
@@ -406,6 +416,40 @@ try {
     windowBatch.castShadow = false;
     windowBatch.receiveShadow = false;
     scene.add(windowBatch);
+  }
+
+  // Facade frames and projecting floor bands are instanced to add depth without
+  // creating a separate draw call for every window or architectural detail.
+  if (windowFrameInstances.length) {
+    const frameGeometry = new THREE.BoxGeometry(2.2, 1.25, 0.11);
+    const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x58666a, roughness: 0.72 });
+    const frames = new THREE.InstancedMesh(frameGeometry, frameMaterial, windowFrameInstances.length);
+    const transform = new THREE.Object3D();
+    windowFrameInstances.forEach((item, index) => {
+      transform.position.set(item.x, item.y, item.z);
+      transform.rotation.set(0, item.ry, 0);
+      transform.updateMatrix();
+      frames.setMatrixAt(index, transform.matrix);
+    });
+    frames.instanceMatrix.needsUpdate = true;
+    frames.castShadow = false;
+    scene.add(frames);
+  }
+  if (facadeBandInstances.length) {
+    const bandGeometry = new THREE.BoxGeometry(1, 1, 1);
+    const bandMaterial = new THREE.MeshStandardMaterial({ color: 0xd7d0c2, roughness: 0.78 });
+    const bands = new THREE.InstancedMesh(bandGeometry, bandMaterial, facadeBandInstances.length);
+    const transform = new THREE.Object3D();
+    facadeBandInstances.forEach((item, index) => {
+      transform.position.set(item.x, item.y, item.z);
+      transform.scale.set(item.sx, item.sy, item.sz);
+      transform.updateMatrix();
+      bands.setMatrixAt(index, transform.matrix);
+    });
+    bands.instanceMatrix.needsUpdate = true;
+    bands.castShadow = true;
+    bands.receiveShadow = true;
+    scene.add(bands);
   }
 
   // Shopping Central: exterior three-floor massing, glazed bands and parking study.
@@ -620,11 +664,13 @@ try {
     cameraDistance = THREE.MathUtils.clamp(cameraDistance + Math.sign(event.deltaY) * 0.45, 3.6, 10.5);
     event.preventDefault();
   }, { passive: false });
-  document.addEventListener('mousemove', event => {
-    if (!pointerLocked) return;
+  // Pointer movement is handled independently from keyboard movement.
+  // Pointer Events continue reporting relative motion while the canvas owns pointer lock.
+  document.addEventListener('pointermove', event => {
+    if (!pointerLocked || !started || document.querySelector('.game-panel.open')) return;
     const input = gameInterface.getInputOptions();
     const sensitivity = baseMouseSensitivity * input.sensitivity;
-    yaw += event.movementX * sensitivity;
+    yaw -= event.movementX * sensitivity;
     const verticalDirection = input.invertY ? -1 : 1;
     pitch = THREE.MathUtils.clamp(
       pitch + event.movementY * sensitivity * verticalDirection,
