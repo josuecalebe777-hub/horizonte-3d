@@ -57,3 +57,9 @@ button{border:0;background:#c2e7d5;color:#14251f;padding:16px 20px;font:800 10px
 #binding-status{min-height:28px}
 .controls{max-width:calc(100vw - 28px);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:650px){.game-panel{max-height:calc(100vh - 124px)}.settings-section{padding:10px 0}.controls{white-space:normal;text-align:center;line-height:1.7}}
+
+.map-tools{display:grid;grid-template-columns:42px 1fr 42px;gap:7px;margin-top:9px}
+.map-tools button{padding:8px;background:#20363c;border:1px solid rgba(220,239,232,.22);color:#e7f0ed;font:10px 'DM Mono',monospace}
+.map-tools button:hover{background:#b9e6d1;color:#172720}
+.map-legend{gap:8px 13px}
+.park-key{background:#365b48}
