@@ -52,6 +52,8 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     const px = x => w / 2 + x * scale;
     const pz = z => h / 2 + z * scale;
     const mallDistrict = { minX: -153, maxX: -17, minZ: -153, maxZ: -17 };
+    const parkDistrict = { minX: 85, maxX: 153, minZ: -85, maxZ: -17 };
+    const reservedDistricts = [mallDistrict, parkDistrict];
 
     // Coastline and broad city structure.
     ctx.fillStyle = '#397f91';
@@ -60,7 +62,11 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.fillRect(0, pz(-185), w, Math.max(3, 7 * scale));
 
     ctx.fillStyle = '#263a39';
-    ctx.fillRect(px(-153), pz(-153), (mallDistrict.maxX - mallDistrict.minX) * scale, (mallDistrict.maxZ - mallDistrict.minZ) * scale);
+    ctx.fillRect(px(mallDistrict.minX), pz(mallDistrict.minZ),
+      (mallDistrict.maxX - mallDistrict.minX) * scale, (mallDistrict.maxZ - mallDistrict.minZ) * scale);
+    ctx.fillStyle = '#234233';
+    ctx.fillRect(px(parkDistrict.minX), pz(parkDistrict.minZ),
+      (parkDistrict.maxX - parkDistrict.minX) * scale, (parkDistrict.maxZ - parkDistrict.minZ) * scale);
 
     // Main avenues.
     ctx.strokeStyle = '#65757a';
@@ -73,19 +79,35 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     // Neighborhood streets follow the same 34 m grid as the 3D world.
     ctx.strokeStyle = '#879496';
     ctx.lineWidth = 3;
-    for (let line = -153; line <= 153; line += 34) {
-      ctx.beginPath();
-      if (line > mallDistrict.minX && line < mallDistrict.maxX) {
-        ctx.moveTo(px(line), pz(-220)); ctx.lineTo(px(line), pz(-153));
-        ctx.moveTo(px(line), pz(-17)); ctx.lineTo(px(line), pz(220));
-      } else {
-        ctx.moveTo(px(line), pz(-220)); ctx.lineTo(px(line), pz(220));
+    function splitMapSegments(blockedRanges) {
+      let segments = [[-220, 220]];
+      for (const [blockedStart, blockedEnd] of blockedRanges) {
+        const next = [];
+        for (const [start, end] of segments) {
+          if (blockedEnd <= start || blockedStart >= end) {
+            next.push([start, end]);
+            continue;
+          }
+          if (blockedStart > start) next.push([start, Math.min(blockedStart, end)]);
+          if (blockedEnd < end) next.push([Math.max(blockedEnd, start), end]);
+        }
+        segments = next;
       }
-      if (line > mallDistrict.minZ && line < mallDistrict.maxZ) {
-        ctx.moveTo(px(-220), pz(line)); ctx.lineTo(px(-153), pz(line));
-        ctx.moveTo(px(-17), pz(line)); ctx.lineTo(px(220), pz(line));
-      } else {
-        ctx.moveTo(px(-220), pz(line)); ctx.lineTo(px(220), pz(line));
+      return segments;
+    }
+    for (let line = -153; line <= 153; line += 34) {
+      const verticalBlocked = reservedDistricts
+        .filter(district => line > district.minX && line < district.maxX)
+        .map(district => [district.minZ, district.maxZ]);
+      const horizontalBlocked = reservedDistricts
+        .filter(district => line > district.minZ && line < district.maxZ)
+        .map(district => [district.minX, district.maxX]);
+      ctx.beginPath();
+      for (const [start, end] of splitMapSegments(verticalBlocked)) {
+        ctx.moveTo(px(line), pz(start)); ctx.lineTo(px(line), pz(end));
+      }
+      for (const [start, end] of splitMapSegments(horizontalBlocked)) {
+        ctx.moveTo(px(start), pz(line)); ctx.lineTo(px(end), pz(line));
       }
       ctx.stroke();
     }
@@ -111,7 +133,7 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
 
     // Park grove and stadium landmarks.
     ctx.fillStyle = '#365b48';
-    ctx.fillRect(px(96), pz(-90), 72 * scale, 76 * scale);
+    ctx.fillRect(px(92), pz(-78), 54 * scale, 54 * scale);
     ctx.fillStyle = '#c77868';
     ctx.beginPath();
     ctx.ellipse(px(105), pz(60), 25 * scale, 18 * scale, 0, 0, Math.PI * 2);
@@ -122,7 +144,7 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.fillStyle = '#f0e4c8';
     ctx.fillText('SHOPPING CENTRAL', px(-112), pz(-37));
     ctx.fillStyle = '#d4eadb';
-    ctx.fillText('PARQUE', px(98), pz(-96));
+    ctx.fillText('PARQUE', px(91), pz(-80));
     ctx.fillStyle = '#f0c2ad';
     ctx.fillText('ARENA', px(95), pz(89));
     ctx.fillStyle = '#d6e7ed';
