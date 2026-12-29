@@ -1,9 +1,43 @@
+const DEFAULT_BINDINGS = Object.freeze({
+  forward: 'KeyW',
+  backward: 'KeyS',
+  left: 'KeyA',
+  right: 'KeyD',
+  sprint: 'ShiftLeft'
+});
+
+const BINDING_LABELS = {
+  forward: 'Avançar',
+  backward: 'Recuar',
+  left: 'Esquerda',
+  right: 'Direita',
+  sprint: 'Correr'
+};
+
+function keyLabel(code) {
+  if (!code) return '—';
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  const labels = {
+    ShiftLeft: 'SHIFT ESQ.', ShiftRight: 'SHIFT DIR.',
+    ControlLeft: 'CTRL ESQ.', ControlRight: 'CTRL DIR.',
+    AltLeft: 'ALT ESQ.', AltRight: 'ALT DIR.',
+    Space: 'ESPAÇO', ArrowUp: '↑', ArrowDown: '↓',
+    ArrowLeft: '←', ArrowRight: '→'
+  };
+  return labels[code] || code;
+}
+
 export function createInterface({ renderer, player, worldSize = 460 }) {
   const mapPanel = document.querySelector('#map-panel');
   const settingsPanel = document.querySelector('#settings-panel');
   const helpPanel = document.querySelector('#help-panel');
   const mapCanvas = document.querySelector('#mini-map');
   const mapCtx = mapCanvas.getContext('2d');
+  const sensitivityInput = document.querySelector('#mouse-sensitivity');
+  const sensitivityValue = document.querySelector('#mouse-sensitivity-value');
+  const invertYInput = document.querySelector('#invert-mouse-y');
+  const bindingStatus = document.querySelector('#binding-status');
   const buttons = {
     map: document.querySelector('#btn-map'),
     settings: document.querySelector('#btn-settings'),
@@ -11,9 +45,124 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     close: [...document.querySelectorAll('[data-close-panel]')]
   };
 
+  let bindings = { ...DEFAULT_BINDINGS };
+  let captureAction = null;
+  let captureButton = null;
+  let sensitivity = 1;
+  let invertY = false;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('horizonte-input-settings-v1') || 'null');
+    if (saved && typeof saved === 'object') {
+      if (saved.bindings && typeof saved.bindings === 'object') {
+        for (const action of Object.keys(DEFAULT_BINDINGS)) {
+          const code = saved.bindings[action];
+          if (typeof code === 'string' && code.length <= 32) bindings[action] = code;
+        }
+      }
+      if (Number.isFinite(saved.sensitivity)) sensitivity = Math.min(2, Math.max(0.5, saved.sensitivity));
+      invertY = saved.invertY === true;
+    }
+  } catch {
+    // Settings remain usable when browser storage is unavailable.
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem('horizonte-input-settings-v1', JSON.stringify({ bindings, sensitivity, invertY }));
+    } catch {
+      bindingStatus.textContent = 'Preferências ativas apenas nesta sessão.';
+    }
+  }
+
+  function renderBindings() {
+    for (const [action, label] of Object.entries(BINDING_LABELS)) {
+      const button = document.querySelector(`[data-bind-key="${action}"]`);
+      if (button) button.textContent = keyLabel(bindings[action]);
+    }
+  }
+
+  function stopCapture(message = '') {
+    captureAction = null;
+    if (captureButton) {
+      const action = captureButton.dataset.bindKey;
+      captureButton.textContent = keyLabel(bindings[action]);
+      captureButton.classList.remove('capturing');
+      captureButton = null;
+    }
+    if (message) bindingStatus.textContent = message;
+  }
+
+  document.querySelectorAll('[data-bind-key]').forEach(button => {
+    button.addEventListener('click', () => {
+      stopCapture();
+      captureAction = button.dataset.bindKey;
+      captureButton = button;
+      button.textContent = 'PRESSIONE…';
+      button.classList.add('capturing');
+      bindingStatus.textContent = `Escolha uma tecla para: ${BINDING_LABELS[captureAction].toLowerCase()}.`;
+    });
+  });
+
+  document.addEventListener('keydown', event => {
+    if (!captureAction) return;
+    if (event.code === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      stopCapture('Alteração cancelada.');
+      return;
+    }
+    const allowed = /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Space)$/.test(event.code);
+    if (!allowed) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      bindingStatus.textContent = 'Escolha uma letra, número, seta, modificador ou espaço.';
+      return;
+    }
+    const conflict = Object.entries(bindings).find(([action, code]) => action !== captureAction && code === event.code);
+    if (conflict) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      bindingStatus.textContent = `Essa tecla já está atribuída a “${BINDING_LABELS[conflict[0]]}”.`;
+      return;
+    }
+    bindings[captureAction] = event.code;
+    stopCapture(`${BINDING_LABELS[captureAction]} atualizado para ${keyLabel(event.code)}.`);
+    renderBindings();
+    saveSettings();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  document.querySelector('#reset-bindings').addEventListener('click', () => {
+    stopCapture();
+    bindings = { ...DEFAULT_BINDINGS };
+    renderBindings();
+    saveSettings();
+    bindingStatus.textContent = 'Controles padrão restaurados.';
+  });
+
+  sensitivityInput.value = String(sensitivity);
+  invertYInput.checked = invertY;
+  function renderSensitivity() {
+    sensitivityValue.textContent = `${sensitivity.toFixed(1).replace('.', ',')}×`;
+  }
+  sensitivityInput.addEventListener('input', () => {
+    sensitivity = Number(sensitivityInput.value);
+    renderSensitivity();
+    saveSettings();
+  });
+  invertYInput.addEventListener('change', () => {
+    invertY = invertYInput.checked;
+    saveSettings();
+  });
+  renderSensitivity();
+  renderBindings();
+
   function closePanels() {
     [mapPanel, settingsPanel, helpPanel].forEach(panel => panel.classList.remove('open'));
-    Object.values(buttons).filter(button => button instanceof HTMLElement && button.dataset.panel).forEach(button => button.setAttribute('aria-expanded', 'false'));
+    [buttons.map, buttons.settings, buttons.help].forEach(button => button.setAttribute('aria-expanded', 'false'));
+    stopCapture();
   }
   function togglePanel(panel, button) {
     const shouldOpen = !panel.classList.contains('open');
@@ -30,14 +179,14 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
 
   document.querySelector('#quality').addEventListener('change', event => {
     const quality = event.target.value;
-    const ratio = quality === 'low' ? 0.85 : quality === 'high' ? 1.25 : 1;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
+    const ratios = { low: 0.8, medium: 1.0, high: 1.2 };
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratios[quality]));
     renderer.shadowMap.enabled = quality !== 'low';
     renderer.shadowMap.type = THREE_SHADOW_TYPE;
     renderer.shadowMap.needsUpdate = true;
     document.querySelector('#quality-note').textContent =
-      quality === 'low' ? 'Prioriza desempenho e reduz sombras.' :
-      quality === 'high' ? 'Maior qualidade visual; pode reduzir FPS.' :
+      quality === 'low' ? 'Prioriza desempenho, reduz a resolução e desativa sombras dinâmicas.' :
+      quality === 'high' ? 'Maior resolução e sombras; pode reduzir o FPS.' :
       'Equilíbrio recomendado para começar.';
   });
 
@@ -55,12 +204,10 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     const parkDistrict = { minX: 85, maxX: 153, minZ: -85, maxZ: -17 };
     const reservedDistricts = [mallDistrict, parkDistrict];
 
-    // Coastline and broad city structure.
     ctx.fillStyle = '#397f91';
     ctx.fillRect(0, 0, w, pz(-200));
     ctx.fillStyle = '#d8c59e';
     ctx.fillRect(0, pz(-185), w, Math.max(3, 7 * scale));
-
     ctx.fillStyle = '#263a39';
     ctx.fillRect(px(mallDistrict.minX), pz(mallDistrict.minZ),
       (mallDistrict.maxX - mallDistrict.minX) * scale, (mallDistrict.maxZ - mallDistrict.minZ) * scale);
@@ -68,7 +215,6 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.fillRect(px(parkDistrict.minX), pz(parkDistrict.minZ),
       (parkDistrict.maxX - parkDistrict.minX) * scale, (parkDistrict.maxZ - parkDistrict.minZ) * scale);
 
-    // Main avenues.
     ctx.strokeStyle = '#65757a';
     ctx.lineWidth = 8;
     ctx.beginPath();
@@ -76,7 +222,6 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.moveTo(0, pz(0)); ctx.lineTo(w, pz(0));
     ctx.stroke();
 
-    // Neighborhood streets follow the same 34 m grid as the 3D world.
     ctx.strokeStyle = '#879496';
     ctx.lineWidth = 3;
     function splitMapSegments(blockedRanges) {
@@ -112,9 +257,7 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
       ctx.stroke();
     }
 
-    // Reserved shopping superblock, parking and its main building.
-    ctx.fillStyle = '#263a39';
-    ctx.fillRect(px(-153), pz(-153), (mallDistrict.maxX - mallDistrict.minX) * scale, (mallDistrict.maxZ - mallDistrict.minZ) * scale);
+    // Shopping lot and marked parking bays.
     ctx.fillStyle = '#414e50';
     ctx.fillRect(px(-119), pz(-134), 90 * scale, 42 * scale);
     ctx.strokeStyle = '#d9d1b9';
@@ -131,7 +274,6 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.lineWidth = 1.2;
     ctx.strokeRect(px(-109), pz(-88), 70 * scale, 46 * scale);
 
-    // Park grove and stadium landmarks.
     ctx.fillStyle = '#365b48';
     ctx.fillRect(px(92), pz(-78), 54 * scale, 54 * scale);
     ctx.fillStyle = '#c77868';
@@ -139,10 +281,9 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.ellipse(px(105), pz(60), 25 * scale, 18 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Small labels keep the schematic useful without pretending it is survey-grade cartography.
     ctx.font = 'bold 8px monospace';
     ctx.fillStyle = '#f0e4c8';
-    ctx.fillText('SHOPPING CENTRAL', px(-112), pz(-37));
+    ctx.fillText('SHOPPING', px(-112), pz(-37));
     ctx.fillStyle = '#d4eadb';
     ctx.fillText('PARQUE', px(91), pz(-80));
     ctx.fillStyle = '#f0c2ad';
@@ -150,7 +291,6 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.fillStyle = '#d6e7ed';
     ctx.fillText('LITORAL', px(6), pz(-204));
 
-    // Viaduct corridor.
     ctx.strokeStyle = '#b5c2bd';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -163,20 +303,33 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
       ctx.arc(px(x), pz(z), radius, 0, Math.PI * 2);
       ctx.fill();
     };
-    marker(-74, -65, '#f2c879', 5);
     marker(105, 60, '#e58b75', 5);
     marker(player.position.x, player.position.z, '#b9f3d2', 5);
+    ctx.save();
+    ctx.translate(px(player.position.x), pz(player.position.z));
+    ctx.rotate(-player.rotation.y);
+    ctx.fillStyle = '#b9f3d2';
+    ctx.beginPath();
+    ctx.moveTo(0, -10); ctx.lineTo(6, 7); ctx.lineTo(0, 4); ctx.lineTo(-6, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = '#b9f3d2';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(px(player.position.x), pz(player.position.z), 9, 0, Math.PI * 2);
+    ctx.arc(px(player.position.x), pz(player.position.z), 11, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   function update() {
     if (mapPanel.classList.contains('open')) drawMap();
   }
-  return { update, close: closePanels };
+  return {
+    update,
+    close: closePanels,
+    getBindings: () => ({ ...bindings }),
+    getInputOptions: () => ({ sensitivity, invertY })
+  };
 }
 
 const THREE_SHADOW_TYPE = 2;
