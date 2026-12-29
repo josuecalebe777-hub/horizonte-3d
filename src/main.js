@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createInterface } from './interface.js';
+import { makeSurfaceMaterial, tileMaterial } from './materials.js';
 
 const canvas = document.querySelector('#world');
 const loading = document.querySelector('#loading');
@@ -45,11 +46,18 @@ try {
     const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1);
     return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a, b, u), THREE.MathUtils.lerp(c, d, u), v);
   }
+  function distanceToStreet(value) {
+    let distance = Math.abs(value);
+    for (let line = -153; line <= 153; line += 34) {
+      distance = Math.min(distance, Math.abs(value - line));
+    }
+    return distance;
+  }
   function terrainHeight(x, z) {
     const relief = (valueNoise(x * 0.025, z * 0.025) - 0.5) * 4.0 +
                    (valueNoise(x * 0.085, z * 0.085) - 0.5) * 1.0;
-    const roadMask = Math.min(Math.abs(x), Math.abs(z));
-    const flatten = THREE.MathUtils.smoothstep(roadMask, 5, 22);
+    const roadMask = Math.min(distanceToStreet(x), distanceToStreet(z));
+    const flatten = THREE.MathUtils.smoothstep(roadMask, 3.8, 10.5);
     return relief * flatten;
   }
 
@@ -62,15 +70,26 @@ try {
   }
   terrainGeometry.computeVertexNormals();
 
-  const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x84977a, roughness: 0.96, metalness: 0 });
+  const groundMaterial = makeSurfaceMaterial(THREE, {
+    baseColor: 0x829477, seed: 4, scale: 9, roughness: 0.98,
+    normalStrength: 2.0, repeat: [24, 24], colorVariation: 0.12
+  });
   const terrain = new THREE.Mesh(terrainGeometry, groundMaterial);
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x30383d, roughness: 0.92 });
+  const roadMaterial = makeSurfaceMaterial(THREE, {
+    baseColor: 0x30383d, seed: 12, scale: 13, roughness: 0.96,
+    normalStrength: 1.8, colorVariation: 0.18
+  });
+  const sidewalkMaterial = makeSurfaceMaterial(THREE, {
+    baseColor: 0xa7a69e, seed: 27, scale: 10, roughness: 0.94,
+    normalStrength: 2.4, colorVariation: 0.12
+  });
   const markingMaterial = new THREE.MeshStandardMaterial({ color: 0xe5dbc0, roughness: 0.85 });
   function addRoad(x, z, width, length, rotation = 0) {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), roadMaterial);
+    const material = tileMaterial(roadMaterial, width, length, 8);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), material);
     mesh.rotation.x = -Math.PI / 2;
     mesh.rotation.z = rotation;
     mesh.position.set(x, 0.09, z);
@@ -78,8 +97,47 @@ try {
     scene.add(mesh);
     return mesh;
   }
+  function addSidewalk(x, z, width, length) {
+    const material = tileMaterial(sidewalkMaterial, width, length, 4);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x, 0.12, z);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  }
   addRoad(0, 0, 17, 440);
-  addRoad(0, 0, 440, 17, Math.PI / 2);
+  addRoad(0, 0, 440, 17);
+
+  // A reserved superblock keeps the shopping complex and its parking clear.
+  const mallDistrict = { minX: -153, maxX: -17, minZ: -153, maxZ: -17 };
+  const gridLines = [];
+  for (let line = -153; line <= 153; line += 34) gridLines.push(line);
+
+  function addVerticalStreet(line) {
+    const segments = line > mallDistrict.minX && line < mallDistrict.maxX
+      ? [{ center: -186.5, length: 67 }, { center: 101.5, length: 203 }]
+      : [{ center: 0, length: 440 }];
+    for (const segment of segments) {
+      addRoad(line, segment.center, 7.5, segment.length);
+      addSidewalk(line - 5.1, segment.center, 2.3, segment.length);
+      addSidewalk(line + 5.1, segment.center, 2.3, segment.length);
+    }
+  }
+  function addHorizontalStreet(line) {
+    const segments = line > mallDistrict.minZ && line < mallDistrict.maxZ
+      ? [{ center: -186.5, length: 67 }, { center: 101.5, length: 203 }]
+      : [{ center: 0, length: 440 }];
+    for (const segment of segments) {
+      addRoad(segment.center, line, segment.length, 7.5);
+      addSidewalk(segment.center, line - 5.1, segment.length, 2.3);
+      addSidewalk(segment.center, line + 5.1, segment.length, 2.3);
+    }
+  }
+  for (const line of gridLines) {
+    addVerticalStreet(line);
+    addHorizontalStreet(line);
+  }
   for (let n = -210; n <= 210; n += 18) {
     const dashA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 5), markingMaterial);
     dashA.position.set(0, 0.13, n);
@@ -105,7 +163,17 @@ try {
   }
 
   const palette = [0xc8bba8, 0xb6c5c4, 0xd4c9b7, 0x8e9e9a, 0xd2b99f, 0x9eafb9, 0xded8cc];
-  const buildingMaterials = palette.map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.78 }));
+  const buildingMaterials = palette.map((color, index) => makeSurfaceMaterial(THREE, {
+    baseColor: color, seed: 40 + index, scale: 5, roughness: 0.86,
+    normalStrength: 1.7, repeat: [2, 2], colorVariation: 0.07
+  }));
+  const roofMaterial = makeSurfaceMaterial(THREE, {
+    baseColor: 0x4d595a, seed: 83, scale: 11, roughness: 0.94,
+    normalStrength: 2.2, colorVariation: 0.1
+  });
+  const windowMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x31505b, metalness: 0.18, roughness: 0.24, clearcoat: 0.35
+  });
   const colliders = [];
   function addBuilding(x, z, width, depth, height, variant = 0, includeCollider = true) {
     const base = terrainHeight(x, z);
@@ -118,13 +186,12 @@ try {
 
     const roof = new THREE.Mesh(
       new THREE.BoxGeometry(width + 0.25, 0.3, depth + 0.25),
-      new THREE.MeshStandardMaterial({ color: 0x4d595a, roughness: 0.9 })
+      roofMaterial
     );
     roof.position.set(x, base + height + 0.15, z);
     roof.castShadow = true;
     scene.add(roof);
 
-    const windowMaterial = new THREE.MeshPhysicalMaterial({ color: 0x31505b, metalness: 0.18, roughness: 0.24, clearcoat: 0.35 });
     const floors = Math.max(1, Math.floor(height / 3.2));
     for (let floor = 0; floor < floors; floor++) {
       for (const side of [-1, 1]) {
@@ -143,8 +210,11 @@ try {
   // First urban district: procedural block placement and mixed building heights.
   for (let bx = -4; bx <= 4; bx++) {
     for (let bz = -4; bz <= 4; bz++) {
-      if (Math.abs(bx) < 2 && Math.abs(bz) < 2) continue;
       const blockX = bx * 34, blockZ = bz * 34;
+      const reservedForMall = blockX > mallDistrict.minX && blockX < mallDistrict.maxX &&
+                              blockZ > mallDistrict.minZ && blockZ < mallDistrict.maxZ;
+      const centralCivicCore = Math.abs(bx) < 2 && Math.abs(bz) < 2;
+      if (reservedForMall || centralCivicCore) continue;
       const count = 1 + Math.floor(hash(bx + 30, bz + 30) * 3);
       for (let k = 0; k < count; k++) {
         const ox = (hash(bx * 7 + k, bz * 3 + k) - 0.5) * 17;
