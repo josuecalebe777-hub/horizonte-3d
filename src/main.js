@@ -670,7 +670,7 @@ try {
     if (!pointerLocked || !started || document.querySelector('.game-panel.open')) return;
     const input = gameInterface.getInputOptions();
     const sensitivity = baseMouseSensitivity * input.sensitivity;
-    yaw -= event.movementX * sensitivity;
+    yaw += event.movementX * sensitivity;
     const verticalDirection = input.invertY ? -1 : 1;
     pitch = THREE.MathUtils.clamp(
       pitch + event.movementY * sensitivity * verticalDirection,
