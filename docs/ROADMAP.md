@@ -7,7 +7,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Área | Estado |
 |---|---|
 | Mundo 3D em perspectiva e terreno procedural | Implementados |
-| Avenidas, ruas secundárias, calçadas e quadras | Implementadas como primeira malha urbana; ainda exigem ajustes de desenho e acessos |
+| Avenidas, ruas secundárias, calçadas e quadras | Primeira malha implementada; corredores das duas avenidas principais ficam livres de edifícios/colliders e o ponto inicial está no cruzamento |
 | Superquadra do Shopping Central/estacionamento e superquadra do parque | Reservas espaciais implementadas |
 | Edifícios distribuídos por padrões de lotes | Volumes provisórios com molduras de janelas e faixas de pavimento instanciadas; ainda faltam fachadas arquitetônicas finais e modelos próprios |
 | Postes e luminárias instanciados | Implementados; cabeças com material emissivo |
