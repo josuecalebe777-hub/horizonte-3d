@@ -352,7 +352,6 @@ try {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
   });
   status.textContent = 'MUNDO 3D CARREGADO';
   loading.classList.add('done');
