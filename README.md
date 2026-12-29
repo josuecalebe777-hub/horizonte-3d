@@ -1,19 +1,34 @@
 # Horizonte 3D
 
-Jogo 3D de exploração urbana para navegador, inspirado no litoral potiguar.
+Jogo 3D de exploração urbana para navegador, em uma cidade fictícia inspirada no litoral potiguar.
 
-**Estado:** fundação inicial em desenvolvimento. Um recurso só será marcado como concluído depois de implementado e testado.
+**Estado:** desenvolvimento inicial. O projeto separa recursos implementados, protótipos e metas futuras. A aparência e o desempenho precisam ser validados no navegador após cada etapa.
+
+## Já existe no código
+- Cena 3D em perspectiva com terreno procedural.
+- Personagem provisório em terceira pessoa, movimento WASD, corrida e câmera com mouse.
+- Primeira estrutura de avenidas, viaduto, edifícios e pontos de referência simplificados.
+- Árvores e janelas repetidas com instanciamento.
+- Interface inicial com mapa esquemático, ajuda e três níveis de qualidade.
+- Materiais procedurais com mapas de cor, normal e rugosidade para terreno, ruas, calçadas, fachadas e telhados.
+- Sombras mapeadas com filtro PCF suave, iluminação hemisférica/direcional, fog e tone mapping ACES.
+
+## Construção do mundo
+A cidade está sendo reorganizada em quadras e ruas secundárias. O Shopping Central e o estacionamento ocupam uma área reservada de vários quarteirões. O mapa dentro do jogo ainda é esquemático; não representa cartografia oficial nem dimensões finais.
 
 ## Direção do projeto
-- Mundo 3D em perspectiva, com relevo, bairros, avenidas e viadutos.
-- Shopping Central com estacionamento, três pavimentos, lojas e praça de alimentação.
-- Marcos urbanos fictícios inspirados em Arena das Dunas, Bosque dos Namorados, litoral, Morro do Careca e Polo Mirassol.
-- Personagem em terceira pessoa, colisões, veículos, NPCs, roupas e atividades.
-- Primeiro single-player; multiplayer e contas ficam para uma etapa posterior.
-- Otimização para navegador e GPU integrada, com opções gráficas e LOD.
+- Bairros reconhecíveis, quadras, vias locais, avenidas, cruzamentos, calçadas, praças e áreas verdes.
+- Shopping Central com estacionamento, três pavimentos, lojas, circulação e interiores.
+- Marcos fictícios inspirados na Arena das Dunas, Bosque dos Namorados, litoral, Morro do Careca e Polo Mirassol.
+- Personagem com rig e animações, NPCs, roupas personalizáveis e atividades.
+- Veículos dirigíveis e colisões consistentes.
+- Primeiro single-player; multiplayer e contas somente após a experiência single-player estar pronta.
 
-## Plano gráfico (a implementar e validar por etapas)
-Modelos 3D, procedural noise, materiais PBR, normal/roughness maps, ambient occlusion, HDRI/iluminação de ambiente, sombras suaves, reflexos, partículas, geometry instancing, emissive bloom/lighting, color grading, vegetação instanciada e shadow mapping. Técnicas especializadas — SSS, volumetria, motion blur, água e chuva avançadas, superfícies molhadas, clearcoat etc. — serão usadas quando fizerem sentido e couberem no orçamento de desempenho.
+## Plano gráfico
+A lista detalhada por etapa e o estado de cada técnica está em [docs/ROADMAP.md](docs/ROADMAP.md). SSS, volumetria, motion blur, reflexos planares, chuva avançada e efeitos molhados só entram depois de medições de desempenho e testes visuais.
+
+## Desempenho
+O alvo inicial é navegador moderno com WebGL2 e GPU integrada. O projeto deve priorizar instancing, materiais reutilizáveis, geometria simplificada por distância e opções gráficas. Efeitos caros não serão ativados por padrão sem testes no hardware-alvo.
 
 ## Executar
-Abra `index.html` em navegador moderno com WebGL2. O site público será publicado pelo GitHub Pages via GitHub Actions assim que a hospedagem estiver ativada nas configurações do repositório.
+Abra o site publicado pelo GitHub Pages em navegador moderno com WebGL2. A biblioteca Three.js é carregada por CDN; é necessária conexão com a internet.
