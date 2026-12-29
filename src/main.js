@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createInterface } from './interface.js';
 import { makeSurfaceMaterial, tileMaterial } from './materials.js';
-import { calculateMovementVector, moveWithAxisSliding } from './movement.mjs';
+import { calculateMovementVector, moveWithAxisSliding, facingYawForMovement } from './movement.mjs';
 import { createPlayerCharacter } from './character.mjs';
 import { loadRealAvatar } from './avatar-loader.mjs';
 import { stepJump, DEFAULT_JUMP_DURATION } from './jump.mjs';
@@ -799,7 +799,7 @@ try {
         player.position.x = movement.x;
         player.position.z = movement.z;
         if (moving) {
-          player.rotation.y = Math.atan2(movement.dx, -movement.dz);
+          player.rotation.y = facingYawForMovement(movement.dx, movement.dz);
           walkTime += Math.hypot(movement.dx, movement.dz);
         }
       }

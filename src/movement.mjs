@@ -21,6 +21,13 @@ export function calculateMovementVector(pressedKeys, bindings, yaw = 0) {
   };
 }
 
+// The avatar's local forward direction is -Z in Three.js. Convert its
+// actual world-space displacement into a yaw that makes its face point forward.
+export function facingYawForMovement(dx, dz) {
+  if (Math.hypot(dx, dz) <= 1e-8) return null;
+  return Math.atan2(-dx, -dz);
+}
+
 // Resolve each axis separately so a wall blocks only the blocked component.
 // This preserves natural sliding along corners instead of freezing diagonals.
 export function moveWithAxisSliding(position, direction, distance, isBlocked, worldLimit = 218) {

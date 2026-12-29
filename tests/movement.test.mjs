@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateMovementVector, moveWithAxisSliding } from '../src/movement.mjs';
+import { calculateMovementVector, moveWithAxisSliding, facingYawForMovement } from '../src/movement.mjs';
 
 const bindings = {
   forward: 'KeyW',
@@ -63,4 +63,31 @@ test('movimento para quando os dois eixos estão bloqueados', () => {
     () => true
   );
   assert.deepEqual(result, { x: 0, z: 0, dx: 0, dz: 0, moved: false });
+});
+
+test('o corpo aponta na mesma direção em que o personagem se desloca', () => {
+  const directions = [
+    [-1, 0], // A: esquerda
+    [1, 0],  // D: direita
+    [0, -1], // W: frente
+    [0, 1],  // S: trás
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1]
+  ];
+
+  for (const [dx, dz] of directions) {
+    const yaw = facingYawForMovement(dx, dz);
+    // Um modelo Three.js com frente local em -Z aponta para (-sin(yaw), -cos(yaw)).
+    const facingX = -Math.sin(yaw);
+    const facingZ = -Math.cos(yaw);
+    const length = Math.hypot(dx, dz);
+    near(facingX, dx / length);
+    near(facingZ, dz / length);
+  }
+});
+
+test('não altera a orientação quando não há deslocamento', () => {
+  assert.equal(facingYawForMovement(0, 0), null);
 });
