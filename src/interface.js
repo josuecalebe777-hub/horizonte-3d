@@ -46,7 +46,7 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     const ctx = mapCtx;
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#17262b'; ctx.fillRect(0, 0, w, h);
-    const scale = w / worldSize;
+    const scale = Math.min(w, h) / worldSize;
     const px = x => w / 2 + x * scale;
     const pz = z => h / 2 + z * scale;
     ctx.strokeStyle = '#536268'; ctx.lineWidth = 5;
