@@ -117,6 +117,17 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.ellipse(px(105), pz(60), 25 * scale, 18 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    // Small labels keep the schematic useful without pretending it is survey-grade cartography.
+    ctx.font = 'bold 8px monospace';
+    ctx.fillStyle = '#f0e4c8';
+    ctx.fillText('SHOPPING CENTRAL', px(-112), pz(-37));
+    ctx.fillStyle = '#d4eadb';
+    ctx.fillText('PARQUE', px(98), pz(-96));
+    ctx.fillStyle = '#f0c2ad';
+    ctx.fillText('ARENA', px(95), pz(89));
+    ctx.fillStyle = '#d6e7ed';
+    ctx.fillText('LITORAL', px(6), pz(-204));
+
     // Viaduct corridor.
     ctx.strokeStyle = '#b5c2bd';
     ctx.lineWidth = 4;
