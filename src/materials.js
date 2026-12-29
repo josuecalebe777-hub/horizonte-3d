@@ -31,6 +31,13 @@ function fractalNoise(x, y, seed) {
   return value / total;
 }
 
+function linearToSrgb(value) {
+  const clamped = Math.max(0, Math.min(1, value));
+  return clamped <= 0.0031308
+    ? clamped * 12.92
+    : 1.055 * Math.pow(clamped, 1 / 2.4) - 0.055;
+}
+
 function makeTexture(THREE, bytes, size, colorSpace = THREE.NoColorSpace) {
   const texture = new THREE.DataTexture(bytes, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
   texture.wrapS = THREE.RepeatWrapping;
@@ -73,9 +80,9 @@ export function makeSurfaceMaterial(THREE, {
 
       const shade = 1 - colorVariation * 0.5 + n * colorVariation + grain * 0.035;
       const p = i * 4;
-      albedo[p] = Math.max(0, Math.min(255, color.r * shade * 255));
-      albedo[p + 1] = Math.max(0, Math.min(255, color.g * shade * 255));
-      albedo[p + 2] = Math.max(0, Math.min(255, color.b * shade * 255));
+      albedo[p] = linearToSrgb(color.r * shade) * 255;
+      albedo[p + 1] = linearToSrgb(color.g * shade) * 255;
+      albedo[p + 2] = linearToSrgb(color.b * shade) * 255;
       albedo[p + 3] = 255;
 
       const roughValue = Math.max(0, Math.min(255, (roughness + (n - 0.5) * 0.12) * 255));
