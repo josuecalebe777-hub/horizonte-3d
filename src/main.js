@@ -57,7 +57,7 @@ try {
     const relief = (valueNoise(x * 0.025, z * 0.025) - 0.5) * 4.0 +
                    (valueNoise(x * 0.085, z * 0.085) - 0.5) * 1.0;
     const roadMask = Math.min(distanceToStreet(x), distanceToStreet(z));
-    const flatten = THREE.MathUtils.smoothstep(roadMask, 3.8, 10.5);
+    const flatten = THREE.MathUtils.smoothstep(roadMask, 7.0, 14.5);
     return relief * flatten;
   }
 
@@ -92,7 +92,7 @@ try {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), material);
     mesh.rotation.x = -Math.PI / 2;
     mesh.rotation.z = rotation;
-    mesh.position.set(x, 0.09, z);
+    mesh.position.set(x, 0.14, z);
     mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
@@ -101,7 +101,7 @@ try {
     const material = tileMaterial(sidewalkMaterial, width, length, 4);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), material);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.07, z);
+    mesh.position.set(x, 0.10, z);
     mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
@@ -140,10 +140,10 @@ try {
   }
   for (let n = -210; n <= 210; n += 18) {
     const dashA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 5), markingMaterial);
-    dashA.position.set(0, 0.13, n);
+    dashA.position.set(0, 0.18, n);
     scene.add(dashA);
     const dashB = new THREE.Mesh(new THREE.BoxGeometry(5, 0.025, 0.16), markingMaterial);
-    dashB.position.set(n, 0.13, 0);
+    dashB.position.set(n, 0.18, 0);
     scene.add(dashB);
   }
   // One elevated avenue marks the first viaduct corridor.
