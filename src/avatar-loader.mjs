@@ -48,6 +48,9 @@ export function loadRealAvatar(THREE, playerGroup, { onLoad = () => {}, onError 
     const normalizedRoot = new THREE.Group();
     normalizedRoot.name = 'QuaterniusManRoot';
     normalizedRoot.scale.setScalar(scale);
+    // Quaternius' GLB faces +Z; Horizonte uses -Z as the character's forward axis.
+    // Rotate only the imported model so the procedural fallback keeps its own -Z facing.
+    normalizedRoot.rotation.y = Math.PI;
     normalizedRoot.position.y = -bounds.min.y * scale;
     normalizedRoot.add(model);
 
@@ -121,9 +124,11 @@ export function loadRealAvatar(THREE, playerGroup, { onLoad = () => {}, onError 
       const duration = Math.max(0.1, jumpDuration || 0.82);
       nextAction.setEffectiveTimeScale(nextAction.getClip().duration / duration);
     } else if (state === 'walk') {
-      nextAction.setEffectiveTimeScale(THREE.MathUtils.clamp(movementSpeed / 5.1, 0.85, 1.25));
+      // The authored walk clip is deliberately looped faster to match the
+      // current world-space travel speed and reduce foot sliding.
+      nextAction.setEffectiveTimeScale(THREE.MathUtils.clamp((movementSpeed / 5.1) * 1.9, 1.6, 2.25));
     } else if (state === 'run') {
-      nextAction.setEffectiveTimeScale(THREE.MathUtils.clamp(movementSpeed / 9.2, 0.85, 1.25));
+      nextAction.setEffectiveTimeScale(THREE.MathUtils.clamp((movementSpeed / 9.2) * 2.0, 1.7, 2.35));
     } else {
       nextAction.setEffectiveTimeScale(1);
     }

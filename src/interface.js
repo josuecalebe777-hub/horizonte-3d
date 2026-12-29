@@ -60,7 +60,7 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
   let mapCenterZ = 0;
 
   try {
-    const saved = JSON.parse(localStorage.getItem('horizonte-input-settings-v2') || 'null');
+    const saved = JSON.parse(localStorage.getItem('horizonte-input-settings-v3') || 'null');
     if (saved && typeof saved === 'object') {
       if (saved.bindings && typeof saved.bindings === 'object') {
         const actions = Object.keys(DEFAULT_BINDINGS);
@@ -82,7 +82,7 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
 
   function saveSettings() {
     try {
-      localStorage.setItem('horizonte-input-settings-v2', JSON.stringify({ bindings, sensitivity, invertY }));
+      localStorage.setItem('horizonte-input-settings-v3', JSON.stringify({ bindings, sensitivity, invertY }));
     } catch {
       bindingStatus.textContent = 'Preferências ativas apenas nesta sessão.';
     }
