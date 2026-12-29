@@ -59,6 +59,9 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.fillStyle = '#d8c59e';
     ctx.fillRect(0, pz(-185), w, Math.max(3, 7 * scale));
 
+    ctx.fillStyle = '#263a39';
+    ctx.fillRect(px(-153), pz(-153), (mallDistrict.maxX - mallDistrict.minX) * scale, (mallDistrict.maxZ - mallDistrict.minZ) * scale);
+
     // Main avenues.
     ctx.strokeStyle = '#65757a';
     ctx.lineWidth = 8;
