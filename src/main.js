@@ -1262,6 +1262,6 @@ try {
   loading.classList.add('done');
   errorBox.hidden = false;
   const message = error?.message || String(error);
-  const stack = typeof error?.stack === 'string' ? error.stack.split('\\n').slice(0, 7).join('\\n') : '';
-  errorBox.textContent = `Não foi possível iniciar o 3D.\\nEtapa: ${startupStage}\\nErro: ${message}${stack ? `\\n\\nDetalhes técnicos:\\n${stack}` : ''}`;
+  const stack = typeof error?.stack === 'string' ? error.stack.split('\n').slice(0, 7).join('\n') : '';
+  errorBox.textContent = `Não foi possível iniciar o 3D.\nEtapa: ${startupStage}\nErro: ${message}${stack ? `\n\nDetalhes técnicos:\n${stack}` : ''}`;
 }
