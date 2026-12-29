@@ -13,15 +13,17 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Postes e luminárias instanciados | Implementados; cabeças com material emissivo |
 | Árvores e janelas repetidas por instancing | Implementados |
 | Materiais procedurais de cor, normal e roughness | Implementados para terreno, ruas, calçadas, fachadas, telhados e areia |
-| Céu e ambiente equiretangular procedural | Implementados como aproximação de ambiente PBR; não é HDRI fotográfico |
+| Céu e ambiente | HDRI real CC0 Kloppenheim 05 (1K) carregado do Poly Haven com PMREM; céu procedural permanece como fallback |
 | Shadow mapping e PCF soft shadows | Configurados; qualidade visual ainda precisa de avaliação |
 | Iluminação hemisférica/direcional e tone mapping ACES | Configurados |
+| Ambient occlusion | GTAO screen-space no preset Qualidade; precisa de avaliação visual/FPS no equipamento-alvo |
 | Emissive bloom | Pass opcional no preset Qualidade; precisa de teste no equipamento-alvo |
 | Água com ondas geométricas suaves | Implementada como primeira animação procedural; não é simulação física |
 | Câmera em terceira pessoa | Orientação corrigida, sensibilidade configurável, zoom e teste de colisão contra edifícios no código |
-| Teclas e movimento | WASD com oito direções de movimento e dois pares opostos neutros; diagonais normalizadas, colisão com deslizamento por eixo e testes automatizados adicionados |
+| Teclas e movimento | WASD com oito direções, diagonais normalizadas, colisão com deslizamento por eixo e testes automatizados |
+| Pulo | Espaço com gravidade, arco vertical, aterrissagem e animações Jump/RunningJump do GLB; testes automatizados |
 | HUD e minimapa | Painéis, zoom, centralização no jogador, marcadores e seta de direção |
-| Personagem | Primeiro modelo humano procedural articulado, com cabeça/face, cabelo, roupa, mãos, calçado e ciclo de caminhada; ainda não é um asset GLB final nem sistema de roupas/NPCs |
+| Personagem | GLB humano real Quaternius/CC0, rigado e com animações Idle/Walk/Run/Jump; modelo low-poly estilizado, não é escaneamento realista |
 
 ## Fases de desenvolvimento
 
@@ -45,7 +47,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 - Adicionar LOD e instancing para objetos repetidos.
 
 ### 4. Personagem e população
-- Evoluir o primeiro avatar humano procedural para um modelo GLB rigado de produção, com proporções consistentes e animações por esqueleto.
+- Expandir o modelo GLB humano inicial para variedade de corpos, cabelos, tons de pele, roupas e sistema de personalização.
 - NPCs com rotas, estados, animações e interações leves.
 - Materiais específicos de pele/cabelo, olhos com íris e brilho e roupa com tecido, trama e costuras.
 - Sistema de roupas compráveis, inventário e personalização cosmética.
@@ -58,7 +60,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 
 ### 6. Renderização avançada
 - Substituir/acompanhar o céu procedural por HDRI apropriado, licenciado e calibrado.
-- Ambient occlusion (preferir solução leve ou baked quando fizer sentido).
+- GTAO screen-space já está no preset Qualidade; calibrar custo e aparência e considerar AO baked nos modelos estáticos.
 - Bloom já existe somente no preset Qualidade; ajustar a intensidade após teste visual.
 - Reflexos da água e planar reflections apenas em superfícies selecionadas.
 - Partículas de GPU, luz volumétrica, motion blur e wet reflections somente nos presets compatíveis.

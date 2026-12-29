@@ -3,10 +3,14 @@ import { createInterface } from './interface.js';
 import { makeSurfaceMaterial, tileMaterial } from './materials.js';
 import { calculateMovementVector, moveWithAxisSliding } from './movement.mjs';
 import { createPlayerCharacter } from './character.mjs';
+import { loadRealAvatar } from './avatar-loader.mjs';
+import { stepJump } from './jump.mjs';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 const canvas = document.querySelector('#world');
 const loading = document.querySelector('#loading');
@@ -74,12 +78,41 @@ try {
   scene.environment = skyEnvironment;
   scene.fog = new THREE.FogExp2(0xa4bec5, 0.0021);
 
+  // Real CC0 1K HDRI: procedural sky remains as fallback while it loads.
+  const hdriGenerator = new THREE.PMREMGenerator(renderer);
+  hdriGenerator.compileEquirectangularShader();
+  let hdriBackground = null;
+  new RGBELoader()
+    .setDataType(THREE.HalfFloatType)
+    .load(
+      'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloppenheim_05_puresky_1k.hdr',
+      texture => {
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        const environment = hdriGenerator.fromEquirectangular(texture);
+        scene.environment = environment.texture;
+        scene.environmentIntensity = 0.85;
+        scene.background = texture;
+        hdriBackground = texture;
+        hdriGenerator.dispose();
+      },
+      undefined,
+      error => {
+        console.warn('HDRI não carregado; mantendo o céu procedural.', error);
+        hdriGenerator.dispose();
+      }
+    );
+
   const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 700);
 
   // Bloom is opt-in in the Quality preset so integrated GPUs are not forced
   // to run the extra post-processing passes in the default profile.
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
+  const gtaoPass = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  gtaoPass.output = GTAOPass.OUTPUT.Default;
+  gtaoPass.updateGtaoMaterial({ radius: 0.32, distanceExponent: 1.2, thickness: 0.08, scale: 1.0, samples: 8 });
+  gtaoPass.blendIntensity = 0.9;
+  composer.addPass(gtaoPass);
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(innerWidth, innerHeight),
     0.28,
@@ -610,6 +643,16 @@ try {
   const avatar = createPlayerCharacter(THREE);
   const player = avatar.group;
   scene.add(player);
+  const realAvatar = loadRealAvatar(THREE, player, {
+    onLoad: details => {
+      console.info('Modelo humano GLB carregado:', details);
+      status.textContent = 'PERSONAGEM 3D · MODELO RIGADO';
+    },
+    onError: error => {
+      console.warn('Modelo GLB indisponível; mantendo personagem de reserva.', error);
+      status.textContent = 'PERSONAGEM DE RESERVA · MODELO EXTERNO INDISPONÍVEL';
+    }
+  });
   // Spawn on the crossing of the two main avenues so every cardinal direction starts on a clear street.
   player.position.set(0, terrainHeight(0, 0), 0);
   const gameInterface = createInterface({
@@ -621,11 +664,16 @@ try {
       composer.setSize(innerWidth, innerHeight);
       bloomPass.strength = quality === 'high' ? 0.32 : 0;
       bloomPass.radius = quality === 'high' ? 0.42 : 0.25;
+      gtaoPass.blendIntensity = quality === 'high' ? 0.9 : 0;
     }
   });
 
   const keys = new Set();
   let yaw = 0, pitch = 0.10, started = false, pointerLocked = false, walkTime = 0;
+  let jumpQueued = false;
+  let verticalVelocity = 0;
+  let grounded = true;
+  let avatarAnimationState = 'idle';
   let cameraDistance = 6.2;
   const baseMouseSensitivity = 0.0009;
   const target = new THREE.Vector3(), desiredCamera = new THREE.Vector3();
@@ -645,7 +693,10 @@ try {
   canvas.addEventListener('click', requestMouseLock);
   document.addEventListener('pointerlockchange', () => {
     pointerLocked = document.pointerLockElement === canvas;
-    if (!pointerLocked) keys.clear();
+    if (!pointerLocked) {
+      keys.clear();
+      jumpQueued = false;
+    }
     if (started) {
       controlsHint.classList.toggle('visible', !pointerLocked);
       crosshair.classList.toggle('visible', pointerLocked);
@@ -678,6 +729,11 @@ try {
     }
     if (!started || !pointerLocked || document.querySelector('.game-panel.open')) return;
     const bindings = gameInterface.getBindings();
+    if (event.code === bindings.jump) {
+      if (!event.repeat && grounded) jumpQueued = true;
+      event.preventDefault();
+      return;
+    }
     if (Object.values(bindings).includes(event.code)) {
       keys.add(event.code);
       event.preventDefault();
@@ -720,28 +776,54 @@ try {
     seaGeometry.computeVertexNormals();
     shoreFoam.position.x = Math.sin(waveTime * 0.42) * 0.28;
 
-    if (started && pointerLocked && !document.querySelector('.game-panel.open')) {
-      const bindings = gameInterface.getBindings();
-      const direction = calculateMovementVector(keys, bindings, yaw);
-      const speed = keys.has(bindings.sprint) ? 9.2 : 5.1;
-      const movement = moveWithAxisSliding(
-        player.position,
-        direction,
-        speed * dt,
-        collides
-      );
-      const moving = movement.moved;
+    let moving = false;
+    let sprinting = false;
+    const gameplayActive = started && !document.querySelector('.game-panel.open');
 
-      player.position.x = movement.x;
-      player.position.z = movement.z;
-      if (moving) {
-        // Face the actual displacement (including wall-sliding), and drive the
-        // walk cycle by distance travelled so diagonal speed stays consistent.
-        player.rotation.y = Math.atan2(movement.dx, -movement.dz);
-        walkTime += Math.hypot(movement.dx, movement.dz);
+    if (gameplayActive) {
+      if (pointerLocked) {
+        const bindings = gameInterface.getBindings();
+        const direction = calculateMovementVector(keys, bindings, yaw);
+        sprinting = keys.has(bindings.sprint);
+        const speed = sprinting ? 9.2 : 5.1;
+        const movement = moveWithAxisSliding(
+          player.position,
+          direction,
+          speed * dt,
+          collides
+        );
+        moving = movement.moved;
+
+        player.position.x = movement.x;
+        player.position.z = movement.z;
+        if (moving) {
+          player.rotation.y = Math.atan2(movement.dx, -movement.dz);
+          walkTime += Math.hypot(movement.dx, movement.dz);
+        }
       }
-      player.position.y = terrainHeight(player.position.x, player.position.z);
-      avatar.updateWalk(walkTime, moving);
+
+      // Jump physics runs even when no direction key is being held.
+      const groundY = terrainHeight(player.position.x, player.position.z);
+      const jumpStep = stepJump(
+        { y: player.position.y, velocity: verticalVelocity, grounded },
+        jumpQueued,
+        groundY,
+        dt
+      );
+      player.position.y = jumpStep.y;
+      verticalVelocity = jumpStep.velocity;
+      grounded = jumpStep.grounded;
+      jumpQueued = false;
+
+      const nextAnimationState = !grounded
+        ? (moving ? 'runningJump' : 'jump')
+        : (moving ? (sprinting ? 'run' : 'walk') : 'idle');
+      if (nextAnimationState !== avatarAnimationState) {
+        avatarAnimationState = nextAnimationState;
+        realAvatar.setState(nextAnimationState);
+      }
+      if (realAvatar.loaded) realAvatar.update(dt);
+      else avatar.updateWalk(walkTime, moving);
     }
 
     target.set(player.position.x, player.position.y + 1.55, player.position.z);
@@ -779,6 +861,7 @@ try {
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
     composer.setSize(innerWidth, innerHeight);
+    gtaoPass.setSize(innerWidth, innerHeight);
   });
   status.textContent = 'MUNDO 3D CARREGADO';
   loading.classList.add('done');

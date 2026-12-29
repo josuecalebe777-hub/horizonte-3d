@@ -3,7 +3,8 @@ const DEFAULT_BINDINGS = Object.freeze({
   backward: 'KeyS',
   left: 'KeyA',
   right: 'KeyD',
-  sprint: 'ShiftLeft'
+  sprint: 'ShiftLeft',
+  jump: 'Space'
 });
 
 const BINDING_LABELS = {
@@ -11,7 +12,8 @@ const BINDING_LABELS = {
   backward: 'Recuar',
   left: 'Esquerda',
   right: 'Direita',
-  sprint: 'Correr'
+  sprint: 'Correr',
+  jump: 'Pular'
 };
 
 function keyLabel(code) {

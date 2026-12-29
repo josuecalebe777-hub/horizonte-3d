@@ -23,7 +23,7 @@
       <h1>Explore<br><em>Horizonte.</em></h1>
       <p>Uma cidade fictícia inspirada no litoral potiguar. Explore a primeira área 3D e acompanhe a evolução do mundo.</p>
       <button id="start">ENTRAR NA CIDADE <span>↗</span></button>
-      <div class="key-note">TECLAS CONFIGURÁVEIS · MOUSE · CÂMERA &nbsp;&nbsp; SCROLL · ZOOM</div>
+      <div class="key-note">WASD · MOVER &nbsp; ESPAÇO · PULAR &nbsp; MOUSE · CÂMERA</div>
     </section>
     <nav class="game-nav" id="game-nav" aria-label="Menu do jogo">
       <button class="nav-button" id="btn-map" data-panel="map" aria-expanded="false">◫ <span>MAPA</span></button>
@@ -64,6 +64,7 @@
           <span>Esquerda</span><button class="binding-button" data-bind-key="left">A</button>
           <span>Direita</span><button class="binding-button" data-bind-key="right">D</button>
           <span>Correr</span><button class="binding-button" data-bind-key="sprint">SHIFT ESQ.</button>
+          <span>Pular</span><button class="binding-button" data-bind-key="jump">ESPAÇO</button>
         </div>
         <button class="reset-bindings" id="reset-bindings">RESTAURAR TECLAS PADRÃO</button>
         <p class="panel-note" id="binding-status" aria-live="polite">Clique em uma tecla e pressione a nova tecla desejada.</p>
@@ -77,6 +78,7 @@
         <div><dt id="help-left">A</dt><dd>Esquerda</dd></div>
         <div><dt id="help-right">D</dt><dd>Direita</dd></div>
         <div><dt id="help-sprint">SHIFT</dt><dd>Correr</dd></div>
+        <div><dt id="help-jump">ESPAÇO</dt><dd>Pular</dd></div>
         <div><dt>MOUSE</dt><dd>Girar câmera</dd></div>
         <div><dt>SCROLL</dt><dd>Aproximar ou afastar câmera</dd></div>
         <div><dt>ESC</dt><dd>Liberar cursor e abrir menus</dd></div>
@@ -85,7 +87,7 @@
       <p class="panel-note">Ajuste a sensibilidade do mouse e personalize as teclas no painel Gráficos.</p>
     </section>
     <div class="crosshair" id="crosshair"></div>
-    <div class="controls" id="controls"><b>TECLAS</b> MOVER <i></i> <b>MOUSE</b> CÂMERA <i></i> <b>SCROLL</b> ZOOM <i></i> <b>ESC</b> CURSOR LIVRE · CLIQUE NO MUNDO PARA VOLTAR</div>
+    <div class="controls" id="controls"><b>WASD</b> MOVER <i></i> <b>SPACE</b> PULAR <i></i> <b>MOUSE</b> CÂMERA <i></i> <b>SCROLL</b> ZOOM <i></i> <b>ESC</b> CURSOR LIVRE · CLIQUE NO MUNDO PARA VOLTAR</div>
     <div class="loading" id="loading"><div class="spinner"></div><span>PREPARANDO O MUNDO 3D</span></div>
     <div class="error" id="error" hidden></div>
   </main>
