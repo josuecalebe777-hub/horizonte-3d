@@ -13,7 +13,7 @@ const crosshair = document.querySelector('#crosshair');
 
 try {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -137,6 +137,60 @@ try {
   for (const line of gridLines) {
     addVerticalStreet(line);
     addHorizontalStreet(line);
+  }
+
+  // Streetlight poles and warm fixtures share instanced geometry to keep draw calls low.
+  const lampPoleGeometry = new THREE.CylinderGeometry(0.075, 0.11, 4.6, 6);
+  const lampHeadGeometry = new THREE.BoxGeometry(0.68, 0.18, 0.28);
+  const lampPoleMaterial = new THREE.MeshStandardMaterial({ color: 0x465154, roughness: 0.72, metalness: 0.38 });
+  const lampHeadMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffe4b8, emissive: 0xffad63, emissiveIntensity: 0.65, roughness: 0.4
+  });
+  const lampPositions = [];
+  const addLamp = (x, z, rotation = 0) => lampPositions.push({ x, z, rotation });
+
+  for (const line of gridLines) {
+    const innerX = line > mallDistrict.minX && line < mallDistrict.maxX;
+    const innerZ = line > mallDistrict.minZ && line < mallDistrict.maxZ;
+    const verticalSegments = innerX ? [[-220, -153], [-17, 220]] : [[-220, 220]];
+    const horizontalSegments = innerZ ? [[-220, -153], [-17, 220]] : [[-220, 220]];
+
+    for (const [start, end] of verticalSegments) {
+      let index = 0;
+      for (let z = start + 28; z < end - 12; z += 76, index++) {
+        const side = index % 2 === 0 ? 1 : -1;
+        addLamp(line + side * 5.1, z, side > 0 ? 0 : Math.PI);
+      }
+    }
+    for (const [start, end] of horizontalSegments) {
+      let index = 0;
+      for (let x = start + 28; x < end - 12; x += 76, index++) {
+        const side = index % 2 === 0 ? -1 : 1;
+        addLamp(x, line + side * 5.1, side > 0 ? Math.PI / 2 : -Math.PI / 2);
+      }
+    }
+  }
+
+  if (lampPositions.length) {
+    const poleBatch = new THREE.InstancedMesh(lampPoleGeometry, lampPoleMaterial, lampPositions.length);
+    const headBatch = new THREE.InstancedMesh(lampHeadGeometry, lampHeadMaterial, lampPositions.length);
+    const lampTransform = new THREE.Object3D();
+    lampPositions.forEach((lamp, index) => {
+      lampTransform.position.set(lamp.x, 2.3, lamp.z);
+      lampTransform.rotation.set(0, lamp.rotation, 0);
+      lampTransform.scale.set(1, 1, 1);
+      lampTransform.updateMatrix();
+      poleBatch.setMatrixAt(index, lampTransform.matrix);
+
+      lampTransform.position.set(lamp.x, 4.55, lamp.z);
+      lampTransform.updateMatrix();
+      headBatch.setMatrixAt(index, lampTransform.matrix);
+    });
+    poleBatch.instanceMatrix.needsUpdate = true;
+    headBatch.instanceMatrix.needsUpdate = true;
+    poleBatch.castShadow = true;
+    headBatch.castShadow = false;
+    scene.add(poleBatch, headBatch);
   }
   for (let n = -210; n <= 210; n += 18) {
     const dashA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 5), markingMaterial);
