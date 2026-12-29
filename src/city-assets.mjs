@@ -14,19 +14,111 @@ function addMesh(THREE, parent, geometry, material, position = [0, 0, 0], rotati
   return mesh;
 }
 
-function roundedFootprint(THREE, width, depth, cut = 0.24) {
+function roundedFootprint(THREE, width, depth, radius = 0.42) {
   const w = width / 2, d = depth / 2;
+  const r = Math.min(radius, width * 0.12, depth * 0.12);
   const shape = new THREE.Shape();
-  shape.moveTo(-w + cut, -d);
-  shape.lineTo(w - cut, -d);
-  shape.lineTo(w, -d + cut);
-  shape.lineTo(w, d - cut);
-  shape.lineTo(w - cut, d);
-  shape.lineTo(-w + cut, d);
-  shape.lineTo(-w, d - cut);
-  shape.lineTo(-w, -d + cut);
+  shape.moveTo(-w + r, -d);
+  shape.lineTo(w - r, -d);
+  shape.quadraticCurveTo(w, -d, w, -d + r);
+  shape.lineTo(w, d - r);
+  shape.quadraticCurveTo(w, d, w - r, d);
+  shape.lineTo(-w + r, d);
+  shape.quadraticCurveTo(-w, d, -w, d - r);
+  shape.lineTo(-w, -d + r);
+  shape.quadraticCurveTo(-w, -d, -w + r, -d);
   shape.closePath();
   return shape;
+}
+
+const facadeMapCache = new WeakMap();
+
+function getFacadeSurfaceMaps(THREE) {
+  if (facadeMapCache.has(THREE)) return facadeMapCache.get(THREE);
+  const size = 128;
+  const color = new Uint8Array(size * size * 4);
+  const normal = new Uint8Array(size * size * 4);
+  const roughness = new Uint8Array(size * size * 4);
+  const height = new Float32Array(size * size);
+  const hash = (x, y) => {
+    const n = Math.sin(x * 127.1 + y * 311.7 + 19.19) * 43758.5453;
+    return n - Math.floor(n);
+  };
+  const noise = (x, y) => {
+    const ix = Math.floor(x), iy = Math.floor(y);
+    const fx = x - ix, fy = y - iy;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = hash(ix, iy), b = hash(ix + 1, iy);
+    const c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+    return (a + (b - a) * sx) * (1 - sy) + (c + (d - c) * sx) * sy;
+  };
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x;
+    const broad = noise(x / 18, y / 18);
+    const grain = noise(x / 3.2, y / 3.2);
+    const fine = hash(x, y);
+    height[i] = broad * 0.52 + grain * 0.34 + fine * 0.14;
+    const variation = 0.91 + broad * 0.075 + grain * 0.035 + (fine - 0.5) * 0.018;
+    const p = i * 4;
+    const linear = v => Math.round(Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2) * 255);
+    color[p] = linear(0.76 * variation);
+    color[p + 1] = linear(0.73 * variation);
+    color[p + 2] = linear(0.68 * variation);
+    color[p + 3] = 255;
+    const rough = Math.round((0.86 + grain * 0.1) * 255);
+    roughness[p] = roughness[p + 1] = roughness[p + 2] = rough;
+    roughness[p + 3] = 255;
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const left = height[y * size + ((x + size - 1) % size)];
+    const right = height[y * size + ((x + 1) % size)];
+    const up = height[((y + size - 1) % size) * size + x];
+    const down = height[((y + 1) % size) * size + x];
+    let nx = (left - right) * 0.42, ny = (up - down) * 0.42, nz = 1;
+    const inv = 1 / Math.hypot(nx, ny, nz);
+    nx *= inv; ny *= inv; nz *= inv;
+    const p = (y * size + x) * 4;
+    normal[p] = Math.round((nx * 0.5 + 0.5) * 255);
+    normal[p + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+    normal[p + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+    normal[p + 3] = 255;
+  }
+  const make = (data, colorSpace) => {
+    const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    if (colorSpace) texture.colorSpace = colorSpace;
+    texture.needsUpdate = true;
+    return texture;
+  };
+  const maps = {
+    map: make(color, THREE.SRGBColorSpace),
+    normalMap: make(normal),
+    roughnessMap: make(roughness)
+  };
+  facadeMapCache.set(THREE, maps);
+  return maps;
+}
+
+function makeRoundedPanelGeometry(THREE, width, height, depth = 0.055) {
+  const radius = Math.min(0.12, width * 0.16, height * 0.16);
+  const w = width / 2, h = height / 2, r = radius;
+  const shape = new THREE.Shape();
+  shape.moveTo(-w + r, -h);
+  shape.lineTo(w - r, -h);
+  shape.quadraticCurveTo(w, -h, w, -h + r);
+  shape.lineTo(w, h - r);
+  shape.quadraticCurveTo(w, h, w - r, h);
+  shape.lineTo(-w + r, h);
+  shape.quadraticCurveTo(-w, h, -w, h - r);
+  shape.lineTo(-w, -h + r);
+  shape.quadraticCurveTo(-w, -h, -w + r, -h);
+  return new THREE.ExtrudeGeometry(shape, {
+    depth, bevelEnabled: true, bevelSegments: 2,
+    bevelSize: 0.018, bevelThickness: 0.018, curveSegments: 5
+  });
 }
 
 function makeRoofSlope(THREE, points, material, parent) {
@@ -45,8 +137,8 @@ function addWindow(THREE, parent, x, y, z, width, height, facing, materials, bal
   frame.rotation.y = facing === 'back' ? Math.PI : 0;
   parent.add(frame);
   const w = width, h = height;
-  addMesh(THREE, frame, new THREE.BoxGeometry(w, h, 0.09), materials.recess, [0, 0, -0.025]);
-  addMesh(THREE, frame, new THREE.BoxGeometry(w - 0.16, h - 0.16, 0.035), materials.glass, [0, 0, 0.04]);
+  addMesh(THREE, frame, makeRoundedPanelGeometry(THREE, w, h, 0.075), materials.recess, [0, 0, -0.025]);
+  addMesh(THREE, frame, makeRoundedPanelGeometry(THREE, w - 0.16, h - 0.16, 0.035), materials.glass, [0, 0, 0.04]);
   const trim = 0.075;
   addMesh(THREE, frame, new THREE.BoxGeometry(w + 0.12, trim, 0.12), materials.trim, [0, h / 2 + 0.015, 0.075]);
   addMesh(THREE, frame, new THREE.BoxGeometry(w + 0.12, trim, 0.12), materials.trim, [0, -h / 2 - 0.015, 0.075]);
@@ -197,7 +289,15 @@ export function createArchitecturalBuilding(THREE, {
   const group = new THREE.Group();
   group.position.set(x, groundY, z);
   const floors = Math.max(1, Math.min(5, Math.round(height / 3.05)));
-  const bodyMaterial = buildingMaterials[Math.abs(variant) % Math.max(1, buildingMaterials.length)] || new THREE.MeshStandardMaterial({ color: 0xc7bcae, roughness: 0.9 });
+  const baseBodyMaterial = buildingMaterials[Math.abs(variant) % Math.max(1, buildingMaterials.length)] || new THREE.MeshStandardMaterial({ color: 0xc7bcae, roughness: 0.9 });
+  const bodyMaterial = baseBodyMaterial.clone();
+  const facadeMaps = getFacadeSurfaceMaps(THREE);
+  bodyMaterial.map = facadeMaps.map;
+  bodyMaterial.normalMap = facadeMaps.normalMap;
+  bodyMaterial.roughnessMap = facadeMaps.roughnessMap;
+  bodyMaterial.normalScale = new THREE.Vector2(0.22, 0.22);
+  bodyMaterial.roughness = 0.88;
+  bodyMaterial.needsUpdate = true;
   const materials = {
     body: bodyMaterial,
     trim: new THREE.MeshStandardMaterial({ color: variant % 2 ? 0xe1d7c7 : 0xf0e8dc, roughness: 0.78 }),
@@ -216,7 +316,9 @@ export function createArchitecturalBuilding(THREE, {
 
   // Slightly chamfered footprint and bevelled edges replace the plain box silhouette.
   const shellGeometry = new THREE.ExtrudeGeometry(roundedFootprint(THREE, width, depth), {
-    depth: height, bevelEnabled: true, bevelSegments: 1, steps: 1, bevelSize: 0.075, bevelThickness: 0.055
+    depth: height, bevelEnabled: true, bevelSegments: 3, steps: 1,
+    bevelSize: Math.min(0.16, width * 0.025, depth * 0.025),
+    bevelThickness: 0.09, curveSegments: 8
   });
   shellGeometry.rotateX(-Math.PI / 2);
   const shell = addMesh(THREE, group, shellGeometry, materials.body);
