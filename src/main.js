@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { createInterface } from './interface.js';
 import { makeSurfaceMaterial, tileMaterial } from './materials.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const canvas = document.querySelector('#world');
 const loading = document.querySelector('#loading');
@@ -69,6 +73,21 @@ try {
   scene.fog = new THREE.FogExp2(0xa4bec5, 0.0021);
 
   const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 700);
+
+  // Bloom is opt-in in the Quality preset so integrated GPUs are not forced
+  // to run the extra post-processing passes in the default profile.
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(innerWidth, innerHeight),
+    0.28,
+    0.38,
+    0.82
+  );
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+  let activeGraphicsQuality = 'medium';
+  
   scene.add(new THREE.HemisphereLight(0xdceeff, 0x59634f, 1.55));
   const sun = new THREE.DirectionalLight(0xffe4c5, 2.35);
   sun.position.set(-90, 130, 70);
@@ -556,7 +575,17 @@ try {
     arm.position.set(side * 0.53, 1.48, 0); arm.rotation.z = side * 0.12; arm.castShadow = true; player.add(arm); arms.push(arm);
   }
   player.position.set(0, terrainHeight(0, 25), 25);
-  const gameInterface = createInterface({ renderer, player });
+  const gameInterface = createInterface({
+    renderer,
+    player,
+    onQualityChange: quality => {
+      activeGraphicsQuality = quality;
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(innerWidth, innerHeight);
+      bloomPass.strength = quality === 'high' ? 0.32 : 0;
+      bloomPass.radius = quality === 'high' ? 0.42 : 0.25;
+    }
+  });
 
   const keys = new Set();
   let yaw = 0, pitch = 0.10, started = false, pointerLocked = false, walkTime = 0;
@@ -693,7 +722,8 @@ try {
     camera.position.lerp(desiredCamera, 1 - Math.exp(-13 * dt));
     camera.lookAt(target);
     gameInterface.update();
-    renderer.render(scene, camera);
+    if (activeGraphicsQuality === 'high') composer.render();
+    else renderer.render(scene, camera);
   }
   requestAnimationFrame(animate);
 
@@ -701,6 +731,7 @@ try {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+    composer.setSize(innerWidth, innerHeight);
   });
   status.textContent = 'MUNDO 3D CARREGADO';
   loading.classList.add('done');
