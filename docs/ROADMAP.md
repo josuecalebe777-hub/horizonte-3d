@@ -9,10 +9,10 @@ Este documento distingue o que está no código do que ainda depende de implemen
 | Mundo 3D em perspectiva | Implementado |
 | Relevo procedural por ruído | Implementado |
 | Avenidas, viaduto e primeiros edifícios | Protótipo |
-| Malha de ruas secundárias, calçadas e superquadra reservada ao shopping | Implementada nesta etapa; validar visualmente |
+| Malha de ruas secundárias, calçadas, superquadra do shopping e superquadra do parque | Implementada nesta etapa; validar visualmente |
 | Distribuição de edifícios por padrões de lotes (1, 2 ou 3 volumes por quadra) | Implementada; validar distâncias e colisões |
 | Postes e luminárias repetidos por instancing | Implementados com superfícies emissivas decorativas |
-| Superbloco reservado para shopping e estacionamento | Implementado como organização espacial |
+| Superblocos reservados para shopping/estacionamento e parque | Implementados como organização espacial |
 | Materiais procedurais de cor, normal e rugosidade | Implementados para terreno, ruas, calçadas, fachadas e telhados |
 | Instanciamento | Usado para árvores, janelas repetidas e postes/luminárias de rua |
 | Shadow mapping e PCF soft shadows | Configurados |
