@@ -28,7 +28,7 @@ function keyLabel(code) {
   return labels[code] || code;
 }
 
-export function createInterface({ renderer, player, worldSize = 460 }) {
+export function createInterface({ renderer, player, onQualityChange = () => {}, worldSize = 460 }) {
   const mapPanel = document.querySelector('#map-panel');
   const settingsPanel = document.querySelector('#settings-panel');
   const helpPanel = document.querySelector('#help-panel');
@@ -200,6 +200,7 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     renderer.shadowMap.enabled = quality !== 'low';
     renderer.shadowMap.type = THREE_SHADOW_TYPE;
     renderer.shadowMap.needsUpdate = true;
+    onQualityChange(quality);
     document.querySelector('#quality-note').textContent =
       quality === 'low' ? 'Prioriza desempenho, reduz a resolução e desativa sombras dinâmicas.' :
       quality === 'high' ? 'Maior resolução e sombras; pode reduzir o FPS.' :
