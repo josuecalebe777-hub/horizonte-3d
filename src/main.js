@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createInterface } from './interface.js';
 
 const canvas = document.querySelector('#world');
 const loading = document.querySelector('#loading');
@@ -271,6 +272,7 @@ try {
     arm.position.set(side * 0.53, 1.48, 0); arm.rotation.z = side * 0.12; arm.castShadow = true; player.add(arm); arms.push(arm);
   }
   player.position.set(0, terrainHeight(0, 25), 25);
+  const gameInterface = createInterface({ renderer, player });
 
   const keys = new Set();
   let yaw = 0, pitch = 0.17, started = false, pointerLocked = false, walkTime = 0;
@@ -341,6 +343,7 @@ try {
     );
     camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * dt));
     camera.lookAt(target);
+    gameInterface.update();
     renderer.render(scene, camera);
   }
   requestAnimationFrame(animate);
@@ -349,7 +352,7 @@ try {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
   });
   status.textContent = 'MUNDO 3D CARREGADO';
   loading.classList.add('done');
