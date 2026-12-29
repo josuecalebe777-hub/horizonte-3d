@@ -152,26 +152,53 @@ try {
   addRoad(0, 0, 17, 440);
   addRoad(0, 0, 440, 17);
 
-  // A reserved superblock keeps the shopping complex and its parking clear.
+  // Reserved districts keep the shopping complex and public park clear.
   const mallDistrict = { minX: -153, maxX: -17, minZ: -153, maxZ: -17 };
+  const parkDistrict = { minX: 85, maxX: 153, minZ: -85, maxZ: -17 };
+  const reservedDistricts = [mallDistrict, parkDistrict];
   const gridLines = [];
   for (let line = -153; line <= 153; line += 34) gridLines.push(line);
 
+  function splitStreetSegments(blockedRanges) {
+    let segments = [[-220, 220]];
+    for (const [blockedStart, blockedEnd] of blockedRanges) {
+      const nextSegments = [];
+      for (const [start, end] of segments) {
+        if (blockedEnd <= start || blockedStart >= end) {
+          nextSegments.push([start, end]);
+          continue;
+        }
+        if (blockedStart > start) nextSegments.push([start, Math.min(blockedStart, end)]);
+        if (blockedEnd < end) nextSegments.push([Math.max(blockedEnd, start), end]);
+      }
+      segments = nextSegments;
+    }
+    return segments
+      .filter(([start, end]) => end - start > 2)
+      .map(([start, end]) => ({ center: (start + end) / 2, length: end - start, start, end }));
+  }
+  function getVerticalStreetSegments(line) {
+    const blocked = reservedDistricts
+      .filter(district => line > district.minX && line < district.maxX)
+      .map(district => [district.minZ, district.maxZ]);
+    return splitStreetSegments(blocked);
+  }
+  function getHorizontalStreetSegments(line) {
+    const blocked = reservedDistricts
+      .filter(district => line > district.minZ && line < district.maxZ)
+      .map(district => [district.minX, district.maxX]);
+    return splitStreetSegments(blocked);
+  }
+
   function addVerticalStreet(line) {
-    const segments = line > mallDistrict.minX && line < mallDistrict.maxX
-      ? [{ center: -186.5, length: 67 }, { center: 101.5, length: 237 }]
-      : [{ center: 0, length: 440 }];
-    for (const segment of segments) {
+    for (const segment of getVerticalStreetSegments(line)) {
       addRoad(line, segment.center, 7.5, segment.length);
       addSidewalk(line - 5.1, segment.center, 2.3, segment.length);
       addSidewalk(line + 5.1, segment.center, 2.3, segment.length);
     }
   }
   function addHorizontalStreet(line) {
-    const segments = line > mallDistrict.minZ && line < mallDistrict.maxZ
-      ? [{ center: -186.5, length: 67 }, { center: 101.5, length: 203 }]
-      : [{ center: 0, length: 440 }];
-    for (const segment of segments) {
+    for (const segment of getHorizontalStreetSegments(line)) {
       addRoad(segment.center, line, segment.length, 7.5);
       addSidewalk(segment.center, line - 5.1, segment.length, 2.3);
       addSidewalk(segment.center, line + 5.1, segment.length, 2.3);
@@ -193,21 +220,19 @@ try {
   const addLamp = (x, z, rotation = 0) => lampPositions.push({ x, z, rotation });
 
   for (const line of gridLines) {
-    const innerX = line > mallDistrict.minX && line < mallDistrict.maxX;
-    const innerZ = line > mallDistrict.minZ && line < mallDistrict.maxZ;
-    const verticalSegments = innerX ? [[-220, -153], [-17, 220]] : [[-220, 220]];
-    const horizontalSegments = innerZ ? [[-220, -153], [-17, 220]] : [[-220, 220]];
+    const verticalSegments = getVerticalStreetSegments(line);
+    const horizontalSegments = getHorizontalStreetSegments(line);
 
-    for (const [start, end] of verticalSegments) {
+    for (const segment of verticalSegments) {
       let index = 0;
-      for (let z = start + 28; z < end - 12; z += 76, index++) {
+      for (let z = segment.start + 28; z < segment.end - 12; z += 76, index++) {
         const side = index % 2 === 0 ? 1 : -1;
         addLamp(line + side * 5.1, z, side > 0 ? 0 : Math.PI);
       }
     }
-    for (const [start, end] of horizontalSegments) {
+    for (const segment of horizontalSegments) {
       let index = 0;
-      for (let x = start + 28; x < end - 12; x += 76, index++) {
+      for (let x = segment.start + 28; x < segment.end - 12; x += 76, index++) {
         const side = index % 2 === 0 ? -1 : 1;
         addLamp(x, line + side * 5.1, side > 0 ? Math.PI / 2 : -Math.PI / 2);
       }
@@ -308,10 +333,12 @@ try {
   for (let bx = -4; bx <= 4; bx++) {
     for (let bz = -4; bz <= 4; bz++) {
       const blockX = bx * 34, blockZ = bz * 34;
-      const reservedForMall = blockX > mallDistrict.minX && blockX < mallDistrict.maxX &&
-                              blockZ > mallDistrict.minZ && blockZ < mallDistrict.maxZ;
+      const reservedForSpecialDistrict = reservedDistricts.some(district =>
+        blockX > district.minX && blockX < district.maxX &&
+        blockZ > district.minZ && blockZ < district.maxZ
+      );
       const centralCivicCore = Math.abs(bx) < 2 && Math.abs(bz) < 2;
-      if (reservedForMall || centralCivicCore) continue;
+      if (reservedForSpecialDistrict || centralCivicCore) continue;
 
       const pattern = Math.floor(hash(bx + 30, bz + 30) * 3);
       const lots = pattern === 0
@@ -417,8 +444,8 @@ try {
   const dummy = new THREE.Object3D();
   let treeIndex = 0;
   for (let i = 0; i < treeCount; i++) {
-    const x = 132 + (hash(i, 19) - 0.5) * 72;
-    const z = -52 + (hash(i, 83) - 0.5) * 76;
+    const x = 119 + (hash(i, 19) - 0.5) * 54;
+    const z = -51 + (hash(i, 83) - 0.5) * 54;
     if (Math.abs(x) < 12 || Math.abs(z) < 12) continue;
     const y = terrainHeight(x, z);
     dummy.position.set(x, y + 1.2, z);
