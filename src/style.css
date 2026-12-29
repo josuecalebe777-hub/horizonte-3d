@@ -34,3 +34,26 @@ button{border:0;background:#c2e7d5;color:#14251f;padding:16px 20px;font:800 10px
 .key-list{margin:0}.key-list div{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)}
 .key-list dt{min-width:84px;color:#b9e6d1;font:10px 'DM Mono',monospace}.key-list dd{margin:0;color:#d0d9d7;font-size:11px}
 @media(max-width:650px){.game-nav{top:auto;bottom:54px;right:10px;gap:5px}.nav-button{padding:10px 9px;font-size:9px}.game-panel{top:auto;bottom:104px;right:10px;width:min(320px,calc(100vw - 20px))}.game-panel h2{font-size:16px}}
+
+
+/* More legible, compact control and settings panels. */
+.game-panel{max-height:calc(100vh - 172px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#526b69 transparent}
+.settings-section{padding:13px 0;border-top:1px solid rgba(255,255,255,.1)}
+.settings-section:first-of-type{border-top:0;padding-top:0}
+.settings-section h3{margin:0 0 12px;color:#b9e6d1;font:10px 'DM Mono',monospace;letter-spacing:.12em;text-transform:uppercase}
+.range-label{display:flex!important;justify-content:space-between;align-items:center}
+.range-label strong{color:#b9e6d1;font:11px 'DM Mono',monospace}
+#mouse-sensitivity{width:100%;accent-color:#b9e6d1;cursor:pointer}
+.check-setting{display:flex!important;align-items:center;gap:9px;margin:11px 0 0!important}
+.check-setting input{accent-color:#b9e6d1;width:15px;height:15px}
+.binding-grid{display:grid;grid-template-columns:1fr auto;gap:7px 12px;align-items:center}
+.binding-grid>span{color:#d4dfdc;font-size:11px}
+.binding-button{min-width:88px;padding:8px 11px;background:#213940;border:1px solid #55706e;color:#eaf5ee;font:10px 'DM Mono',monospace;letter-spacing:.06em}
+.binding-button:hover,.binding-button.capturing{background:#b9e6d1;color:#172720}
+.binding-button.capturing{animation:pulse-border 1s ease-in-out infinite alternate}
+@keyframes pulse-border{from{box-shadow:0 0 0 0 rgba(185,230,209,0)}to{box-shadow:0 0 0 3px rgba(185,230,209,.18)}}
+.reset-bindings{width:100%;margin-top:12px;padding:10px;background:transparent;border:1px solid rgba(185,230,209,.4);color:#cde8d9;font-size:9px}
+.reset-bindings:hover{background:rgba(185,230,209,.12);color:#f5fff8}
+#binding-status{min-height:28px}
+.controls{max-width:calc(100vw - 28px);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:650px){.game-panel{max-height:calc(100vh - 124px)}.settings-section{padding:10px 0}.controls{white-space:normal;text-align:center;line-height:1.7}}
