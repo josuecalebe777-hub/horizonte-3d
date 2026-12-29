@@ -1,3 +1,5 @@
+import { makeAutomotivePaintMaterial } from './materials.js';
+
 // Original procedural city asset library for Horizonte 3D.
 // Buildings and vehicles are composed as complete authored meshes rather than primitive block placeholders.
 
@@ -256,19 +258,48 @@ export function createArchitecturalBuilding(THREE, {
 }
 
 function loftGeometry(THREE, sections) {
-  const ring = 8;
+  // Smooth high-resolution longitudinal loft: 6 authored profile stations become
+  // 41 cross-sections, each with a rounded 16-point superellipse perimeter.
+  const ring = 16;
+  const stepsPerSection = 8;
   const vertices = [];
   const indices = [];
   const uvs = [];
-  const ringShape = (w, base, shoulder, top) => [
-    [-w * 0.78, base], [w * 0.78, base], [w, base + 0.16], [w, shoulder],
-    [w * 0.78, top], [-w * 0.78, top], [-w, shoulder], [-w, base + 0.16]
-  ];
-  sections.forEach(([z, w, base, shoulder, top], s) => {
-    for (const [x, y] of ringShape(w, base, shoulder, top)) {
+  const interpolate = (p0, p1, p2, p3, t) => 0.5 * (
+    2 * p1 + (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t
+  );
+  const getProfileValue = (sectionIndex, field, t) => {
+    const p1 = sections[sectionIndex][field];
+    const p2 = sections[sectionIndex + 1][field];
+    const p0 = sections[Math.max(0, sectionIndex - 1)][field];
+    const p3 = sections[Math.min(sections.length - 1, sectionIndex + 2)][field];
+    return interpolate(p0, p1, p2, p3, t);
+  };
+
+  const longitudinalSteps = (sections.length - 1) * stepsPerSection;
+  for (let s = 0; s <= longitudinalSteps; s++) {
+    const raw = Math.min(sections.length - 1 - Number.EPSILON, s / stepsPerSection);
+    const sectionIndex = Math.floor(raw);
+    const t = Math.min(1, raw - sectionIndex);
+    const z = getProfileValue(sectionIndex, 0, t);
+    const width = Math.max(0.01, getProfileValue(sectionIndex, 1, t));
+    const base = getProfileValue(sectionIndex, 2, t);
+    const shoulder = getProfileValue(sectionIndex, 3, t);
+    const top = Math.max(shoulder + 0.02, getProfileValue(sectionIndex, 4, t));
+
+    for (let i = 0; i < ring; i++) {
+      const angle = -Math.PI * 2 * i / ring;
+      const side = Math.sin(angle);
+      const vertical = Math.cos(angle);
+      const x = Math.sign(side) * Math.pow(Math.abs(side), 0.66) * width;
+      let y = (base + top) * 0.5 + Math.sign(vertical) * Math.pow(Math.abs(vertical), 0.58) * (top - base) * 0.5;
+      if (Math.abs(side) > 0.86) y = Math.min(y, shoulder + 0.045);
       vertices.push(x, y, z);
-      uvs.push((x / 2.2) + 0.5, (z / 4.4) + 0.5);
+      uvs.push((x / 2.5) + 0.5, (z / 4.4) + 0.5);
     }
+
     if (s > 0) {
       const previous = (s - 1) * ring;
       const current = s * ring;
@@ -277,12 +308,14 @@ function loftGeometry(THREE, sections) {
         indices.push(previous + i, current + next, current + i, previous + i, previous + next, current + next);
       }
     }
-  });
+  }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
   return geometry;
 }
 
@@ -302,7 +335,7 @@ export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan' } = {})
   const group = new THREE.Group();
   const heightScale = style === 'suv' ? 1.14 : style === 'hatch' ? 0.91 : 1;
   const widthScale = style === 'suv' ? 1.06 : style === 'hatch' ? 0.96 : 1;
-  const paint = new THREE.MeshPhysicalMaterial({ color, metalness: 0.48, roughness: 0.28, clearcoat: 0.95, clearcoatRoughness: 0.16 });
+  const paint = makeAutomotivePaintMaterial(THREE, color);
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x1c343f, metalness: 0.16, roughness: 0.12, clearcoat: 1, transparent: false });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x171b1d, roughness: 0.92 });
   const chrome = new THREE.MeshStandardMaterial({ color: 0xb5c0c1, metalness: 0.86, roughness: 0.22 });
@@ -374,16 +407,57 @@ export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan' } = {})
     addMesh(THREE, group, new THREE.BoxGeometry(0.05, 0.06, 0.06), chrome, [side * 0.68, 0.97, -0.90]);
   }
 
-  const wheel = new THREE.TorusGeometry(0.31, 0.115, 9, 18);
-  const rim = new THREE.CylinderGeometry(0.22, 0.22, 0.10, 16);
-  const hub = new THREE.CylinderGeometry(0.075, 0.075, 0.115, 12);
+  const wheelAssemblies = [];
+  const wheel = new THREE.TorusGeometry(0.33, 0.12, 16, 36);
+  const rim = new THREE.CylinderGeometry(0.235, 0.235, 0.105, 28);
+  const hub = new THREE.CylinderGeometry(0.085, 0.085, 0.12, 18);
+  const brakeDisc = new THREE.CylinderGeometry(0.255, 0.255, 0.055, 28);
+  const spokeMaterial = new THREE.MeshStandardMaterial({ color: 0xc3cccd, metalness: 0.88, roughness: 0.2 });
   for (const side of [-1, 1]) {
     for (const z of [-1.30, 1.30]) {
-      addMesh(THREE, group, wheel, rubber, [side * 0.86 * widthScale, 0.43, z], [0, Math.PI / 2, 0]);
-      addMesh(THREE, group, rim, chrome, [side * 0.88 * widthScale, 0.43, z], [0, 0, Math.PI / 2]);
-      addMesh(THREE, group, hub, dark, [side * 0.94 * widthScale, 0.43, z], [0, 0, Math.PI / 2]);
+      const wheelAssembly = new THREE.Group();
+      wheelAssembly.position.set(side * 0.87 * widthScale, 0.43, z);
+      group.add(wheelAssembly);
+      addMesh(THREE, wheelAssembly, wheel, rubber, [0, 0, 0], [0, Math.PI / 2, 0]);
+      addMesh(THREE, wheelAssembly, brakeDisc, dark, [side * -0.01, 0, 0], [0, 0, Math.PI / 2]);
+      addMesh(THREE, wheelAssembly, rim, chrome, [side * 0.045, 0, 0], [0, 0, Math.PI / 2]);
+      for (let spoke = 0; spoke < 10; spoke++) {
+        const angle = spoke * Math.PI * 2 / 10;
+        addMesh(
+          THREE, wheelAssembly, new THREE.BoxGeometry(0.055, 0.27, 0.055), spokeMaterial,
+          [side * 0.082, Math.sin(angle) * 0.11, Math.cos(angle) * 0.11],
+          [angle, 0, 0]
+        );
+      }
+      addMesh(THREE, wheelAssembly, hub, dark, [side * 0.125, 0, 0], [0, 0, Math.PI / 2]);
+      wheelAssemblies.push(wheelAssembly);
+
+      // Painted fender lip follows the upper wheel arc.
+      const archPoints = [];
+      for (let i = 0; i <= 12; i++) {
+        const angle = Math.PI * (0.08 + 0.84 * i / 12);
+        archPoints.push(new THREE.Vector3(
+          side * (0.87 * widthScale + 0.015),
+          0.43 + Math.sin(angle) * 0.42,
+          z + Math.cos(angle) * 0.42
+        ));
+      }
+      const arch = new THREE.CatmullRomCurve3(archPoints);
+      addMesh(THREE, group, new THREE.TubeGeometry(arch, 24, 0.035, 6, false), dark);
     }
   }
+
+  // Subtle shoulder lines, door shut-lines, handles and side skirts catch the grazing light.
+  for (const side of [-1, 1]) {
+    for (const z of [-0.68, 0.80]) {
+      addMesh(THREE, group, new THREE.BoxGeometry(0.025, 0.018, 1.18), chrome, [side * 0.918 * widthScale, 0.95, z]);
+    }
+    addMesh(THREE, group, new THREE.BoxGeometry(0.10, 0.055, 0.26), chrome, [side * 0.925 * widthScale, 0.92, 0.10]);
+    addMesh(THREE, group, new THREE.BoxGeometry(0.12, 0.12, 3.0), dark, [side * 0.88 * widthScale, 0.32, 0]);
+  }
   addMesh(THREE, group, new THREE.BoxGeometry(1.15, 0.055, 0.04), chrome, [0, 1.02, 0.05]);
-  return { group, shell: hull, halfWidth: 1.08 * widthScale, halfLength: 2.18 };
+  // A discreet rear deck lip and lower diffuser give the sports-sedan silhouette a finished tail.
+  addMesh(THREE, group, new THREE.BoxGeometry(1.25, 0.10, 0.28), paint, [0, 0.89, 1.82]);
+  addMesh(THREE, group, new THREE.BoxGeometry(1.18, 0.12, 0.14), dark, [0, 0.32, 2.02]);
+  return { group, shell: hull, wheels: wheelAssemblies, halfWidth: 1.08 * widthScale, halfLength: 2.18 };
 }
