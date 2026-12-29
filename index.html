@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111c24">
+  <meta name="description" content="Horizonte 3D — uma cidade aberta para explorar.">
+  <title>Horizonte 3D</title>
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="game">
+    <canvas id="world" aria-label="Mundo 3D de Horizonte"></canvas>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">H</span>
+        <span><strong>HORIZONTE</strong><small>CIDADE ABERTA · PRÉ-ALPHA</small></span>
+      </div>
+      <div class="top-status"><span class="status-dot"></span><span id="status">INICIANDO MOTOR 3D</span></div>
+    </header>
+
+    <section class="welcome" id="welcome">
+      <div class="eyebrow">UMA CIDADE, NOVOS HORIZONTES</div>
+      <h1>Explore<br><em>Horizonte.</em></h1>
+      <p>Uma cidade fictícia inspirada no litoral potiguar. Esta primeira etapa estabelece o mundo 3D, a arquitetura, o relevo e a movimentação em terceira pessoa.</p>
+      <button id="start">ENTRAR NA CIDADE <span>↗</span></button>
+      <div class="key-note">W A S D · MOVER &nbsp;&nbsp; MOUSE · CÂMERA &nbsp;&nbsp; SHIFT · CORRER</div>
+    </section>
+
+    <div class="crosshair" id="crosshair"></div>
+    <div class="controls" id="controls"><b>WASD</b> MOVER <i></i> <b>MOUSE</b> CÂMERA <i></i> <b>ESC</b> LIBERAR CURSOR</div>
+    <div class="loading" id="loading"><div class="spinner"></div><span>PREPARANDO O MUNDO 3D</span></div>
+    <div class="error" id="error" hidden></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
