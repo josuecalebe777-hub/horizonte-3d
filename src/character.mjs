@@ -1,5 +1,5 @@
 // Procedural articulated character for Horizonte 3D.
-// This is a lightweight first-pass human model, not a final scanned/production GLB.
+// This original procedural human mesh is the active player base; all facial details face local -Z.
 export function createPlayerCharacter(THREE) {
   const group = new THREE.Group();
   group.name = 'PlayerCharacter';
@@ -132,11 +132,37 @@ export function createPlayerCharacter(THREE) {
     addMesh(group, new THREE.BoxGeometry(0.09, 0.075, 0.012), trousers, [side * 0.13, 0.82, -0.188]);
   }
 
-  function updateWalk(distanceTravelled, moving) {
-    if (!moving) {
-      bodyRig.position.y = 0;
-      arms.forEach(({ shoulder, forearmPivot }) => {
-        shoulder.rotation.set(0, 0, 0);
+  function updateAnimation({ state = 'idle', distanceTravelled = 0, time = 0 } = {}) {
+    const isWalking = state === 'walk';
+    const isRunning = state === 'run';
+    const isJumping = state === 'jump' || state === 'runningJump';
+    const isMoving = isWalking || isRunning;
+
+    if (isJumping) {
+      bodyRig.position.y = 0.025 + Math.sin(time * 7) * 0.008;
+      bodyRig.rotation.z = Math.sin(time * 4) * 0.018;
+      head.rotation.set(-0.06, Math.sin(time * 2.5) * 0.025, 0);
+
+      arms.forEach(({ shoulder, forearmPivot, side }) => {
+        shoulder.rotation.set(0.78, 0, side * 0.1);
+        forearmPivot.rotation.set(-0.38, 0, 0);
+      });
+      legs.forEach(({ hip, knee, foot, side }) => {
+        hip.rotation.set(side < 0 ? -0.24 : 0.34, 0, 0);
+        knee.rotation.set(0.58, 0, 0);
+        foot.rotation.set(-0.22, 0, 0);
+      });
+      return;
+    }
+
+    bodyRig.rotation.set(0, 0, 0);
+    if (!isMoving) {
+      // Light breathing pose; all limb joints return to a neutral stance.
+      bodyRig.position.y = 0.004 + Math.sin(time * 1.8) * 0.006;
+      bodyRig.rotation.z = Math.sin(time * 0.9) * 0.006;
+      head.rotation.set(0, Math.sin(time * 0.65) * 0.018, 0);
+      arms.forEach(({ shoulder, forearmPivot, side }) => {
+        shoulder.rotation.set(0, 0, side * 0.025);
         forearmPivot.rotation.set(0, 0, 0);
       });
       legs.forEach(({ hip, knee, foot }) => {
@@ -144,27 +170,32 @@ export function createPlayerCharacter(THREE) {
         knee.rotation.set(0, 0, 0);
         foot.rotation.set(0, 0, 0);
       });
-      head.rotation.set(0, 0, 0);
       return;
     }
 
-    const phase = distanceTravelled * 6.4;
-    bodyRig.position.y = Math.abs(Math.sin(phase * 2)) * 0.022;
-    head.rotation.x = Math.sin(phase * 2) * 0.018;
+    const phase = distanceTravelled * (isRunning ? 7.4 : 6.4);
+    const legAmplitude = isRunning ? 0.58 : 0.42;
+    const armAmplitude = isRunning ? 0.48 : 0.27;
+    bodyRig.position.y = Math.abs(Math.sin(phase * 2)) * (isRunning ? 0.034 : 0.022);
+    bodyRig.rotation.z = Math.sin(phase) * (isRunning ? 0.025 : 0.012);
+    head.rotation.set(Math.sin(phase * 2) * 0.018, 0, 0);
 
     legs.forEach(({ hip, knee, foot, side }) => {
       const swing = Math.sin(phase + (side < 0 ? 0 : Math.PI));
-      hip.rotation.x = swing * 0.42;
-      knee.rotation.x = Math.max(0, -swing) * 0.58;
-      foot.rotation.x = -knee.rotation.x * 0.45;
+      hip.rotation.set(swing * legAmplitude, 0, 0);
+      knee.rotation.set(Math.max(0, -swing) * (isRunning ? 0.78 : 0.58), 0, 0);
+      foot.rotation.set(-knee.rotation.x * 0.45, 0, 0);
     });
     arms.forEach(({ shoulder, forearmPivot, side }) => {
       const swing = Math.sin(phase + (side < 0 ? Math.PI : 0));
-      shoulder.rotation.x = swing * 0.25;
-      shoulder.rotation.z = side * 0.035;
-      forearmPivot.rotation.x = Math.max(0, -swing) * 0.18;
+      shoulder.rotation.set(swing * armAmplitude, 0, side * 0.035);
+      forearmPivot.rotation.set(Math.max(0, -swing) * 0.22, 0, 0);
     });
   }
 
-  return { group, updateWalk };
+  function updateWalk(distanceTravelled, moving) {
+    updateAnimation({ state: moving ? 'walk' : 'idle', distanceTravelled });
+  }
+
+  return { group, updateWalk, updateAnimation };
 }

@@ -3,8 +3,7 @@ import { createInterface } from './interface.js';
 import { makeSurfaceMaterial, tileMaterial } from './materials.js';
 import { calculateMovementVector, moveWithAxisSliding, facingYawForMovement } from './movement.mjs';
 import { createPlayerCharacter } from './character.mjs';
-import { loadRealAvatar } from './avatar-loader.mjs';
-import { stepJump, DEFAULT_JUMP_DURATION } from './jump.mjs';
+import { stepJump } from './jump.mjs';
 import { resolveAnimationState, jumpStyleAtTakeoff } from './animation-state.mjs';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -640,20 +639,14 @@ try {
   dune.receiveShadow = true;
   scene.add(dune);
 
-  // First articulated human avatar: procedural mesh parts and lightweight walk-cycle joints.
+  // Original in-project character is the active player model.
+  // Its face, eyes and chest details point along local -Z, matching the movement yaw.
+  // Keep external GLBs out of the player root until their forward axis is visually validated.
   const avatar = createPlayerCharacter(THREE);
   const player = avatar.group;
+  player.scale.setScalar(0.72); // about 1.78 m tall at the current procedural proportions
   scene.add(player);
-  const realAvatar = loadRealAvatar(THREE, player, {
-    onLoad: details => {
-      console.info('Modelo humano GLB carregado:', details);
-      status.textContent = 'PERSONAGEM 3D · MODELO RIGADO';
-    },
-    onError: error => {
-      console.warn('Modelo GLB indisponível; mantendo personagem de reserva.', error);
-      status.textContent = 'PERSONAGEM DE RESERVA · MODELO EXTERNO INDISPONÍVEL';
-    }
-  });
+  status.textContent = 'PERSONAGEM ORIGINAL · RIG PROCEDURAL';
   // Spawn on the crossing of the two main avenues so every cardinal direction starts on a clear street.
   player.position.set(0, terrainHeight(0, 0), 0);
   const gameInterface = createInterface({
@@ -827,15 +820,12 @@ try {
         sprinting,
         jumpStyle: jumpAnimationStyle
       });
-      if (nextAnimationState !== avatarAnimationState) {
-        avatarAnimationState = nextAnimationState;
-        realAvatar.setState(nextAnimationState, {
-          movementSpeed: moving ? (sprinting ? 9.2 : 5.1) : 0,
-          jumpDuration: DEFAULT_JUMP_DURATION
-        });
-      }
-      if (realAvatar.loaded) realAvatar.update(dt);
-      else avatar.updateWalk(walkTime, moving);
+      avatarAnimationState = nextAnimationState;
+      avatar.updateAnimation({
+        state: avatarAnimationState,
+        distanceTravelled: walkTime,
+        time: now * 0.001
+      });
     }
 
     target.set(player.position.x, player.position.y + 1.55, player.position.z);

@@ -23,7 +23,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Teclas e movimento | WASD com oito direções, diagonais normalizadas, colisão com deslizamento por eixo e testes automatizados |
 | Pulo | Espaço com gravidade, arco vertical, aterrissagem e animação sincronizada com a duração física; Jump para salto parado/caminhando e RunningJump somente ao saltar correndo |
 | HUD e minimapa | Painéis, zoom, centralização no jogador, marcadores e seta de direção |
-| Personagem | GLB humano Quaternius/CC0, rigado, Idle/Walk/Run/Jump; seções de material separadas para camisa, calça, sapatos, meias, cabelo, pele e olhos; API de cores e anexação de acessórios por osso |
+| Personagem | Malha humana procedural original do projeto como base ativa; frente do rosto definida em -Z, rotação do corpo alinhada ao vetor percorrido e poses próprias de Idle/Walk/Run/Jump. O GLB externo fica fora do personagem ativo até validar seu eixo frontal visualmente |
 
 ## Fases de desenvolvimento
 
@@ -47,7 +47,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 - Adicionar LOD e instancing para objetos repetidos.
 
 ### 4. Personagem e população
-- Expandir o modelo GLB humano inicial para variedade de corpos, cabelos, tons de pele, roupas e sistema de personalização.
+- Refinar a malha humana procedural original e expandi-la para variedade de corpos, cabelos, tons de pele, roupas e sistema de personalização; só reintroduzir GLBs externos após validar frontal/eixos e rig.
 - NPCs com rotas, estados, animações e interações leves.
 - Materiais específicos de pele/cabelo, olhos com íris e brilho e roupa com tecido, trama e costuras.
 - Sistema de guarda-roupa: trocar modelos de vestuário compatíveis com o mesmo esqueleto, reaplicar cores por seção de material, equipar acessórios em ossos e salvar os itens escolhidos no perfil.
