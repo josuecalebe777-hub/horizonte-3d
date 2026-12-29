@@ -1,76 +1,81 @@
 # Horizonte 3D — roteiro técnico
 
-Este documento distingue o que está no código do que ainda depende de implementação e teste. “No código” não significa que a aparência ou o desempenho já tenham sido validados em todos os navegadores.
+Este documento separa os recursos que existem no código dos que ainda precisam de arte/modelagem e validação no navegador. “Implementado” significa que está presente no código; não significa que a qualidade visual ou o FPS já foram aprovados no notebook-alvo.
 
 ## Estado atual do protótipo
 
 | Área | Estado |
 |---|---|
-| Mundo 3D em perspectiva | Implementado |
-| Relevo procedural por ruído | Implementado |
-| Avenidas, viaduto e primeiros edifícios | Protótipo |
-| Malha de ruas secundárias, calçadas, superquadra do shopping e superquadra do parque | Implementada nesta etapa; validar visualmente |
-| Distribuição de edifícios por padrões de lotes (1, 2 ou 3 volumes por quadra) | Implementada; validar distâncias e colisões |
-| Postes e luminárias repetidos por instancing | Implementados com superfícies emissivas decorativas |
-| Superblocos reservados para shopping/estacionamento e parque | Implementados como organização espacial |
-| Materiais procedurais de cor, normal e rugosidade | Implementados para terreno, ruas, calçadas, fachadas e telhados |
-| Instanciamento | Usado para árvores, janelas repetidas e postes/luminárias de rua |
-| Shadow mapping e PCF soft shadows | Configurados |
-| Iluminação hemisférica e direcional | Configurada |
-| Céu procedural e textura equiretangular como fonte de ambiente PBR | Implementados como aproximação inicial; ainda não é um HDRI fotográfico |
-| Color grading básico | Tone mapping ACES e exposição |
-| HUD, controles e mapa esquemático com destinos nomeados | Protótipo implementado |
-| Personagem | Placeholder geométrico, não é modelo final |
+| Mundo 3D em perspectiva e terreno procedural | Implementados |
+| Avenidas, ruas secundárias, calçadas e quadras | Implementadas como primeira malha urbana; ainda exigem ajustes de desenho e acessos |
+| Superquadra do Shopping Central/estacionamento e superquadra do parque | Reservas espaciais implementadas |
+| Edifícios distribuídos por padrões de lotes | Implementados como volumes provisórios; faltam fachadas arquitetônicas finais |
+| Postes e luminárias instanciados | Implementados; cabeças com material emissivo |
+| Árvores e janelas repetidas por instancing | Implementados |
+| Materiais procedurais de cor, normal e roughness | Implementados para terreno, ruas, calçadas, fachadas, telhados e areia |
+| Céu e ambiente equiretangular procedural | Implementados como aproximação de ambiente PBR; não é HDRI fotográfico |
+| Shadow mapping e PCF soft shadows | Configurados; qualidade visual ainda precisa de avaliação |
+| Iluminação hemisférica/direcional e tone mapping ACES | Configurados |
+| Emissive bloom | Pass opcional no preset Qualidade; precisa de teste no equipamento-alvo |
+| Água com ondas geométricas suaves | Implementada como primeira animação procedural; não é simulação física |
+| Câmera em terceira pessoa | Orientação corrigida, sensibilidade configurável, zoom e teste de colisão contra edifícios no código |
+| Teclas | WASD/Shift padrão, personalização, armazenamento local e restauração |
+| HUD e minimapa | Painéis, zoom, centralização no jogador, marcadores e seta de direção |
+| Personagem | Placeholder de cápsulas/esferas; não é modelo rigado final |
 
 ## Fases de desenvolvimento
 
-### 1. Cidade organizada
-- Ajustar quadras, largura de vias, calçadas, esquinas, cruzamentos e acessos.
-- Criar hierarquia viária: avenidas, coletoras e ruas locais.
-- Separar zonas residenciais, comerciais, serviços, parques e equipamentos públicos.
-- Melhorar a precisão do minimapa para que represente exatamente o mundo 3D.
-- Substituir a distribuição procedural sem contexto por regras de lote, recuo e uso do solo.
+### 1. Controles e navegação
+- Testar rotação eixos X/Y do mouse, sensibilidade, inversão vertical e colisão da câmera em uso real.
+- Validar teclas customizadas, abertura/fechamento dos painéis, pointer lock e foco da janela.
+- Alinhar minimapa e mundo 3D em todos os limites da cidade; adicionar destinos e zonas conforme forem construídos.
 
-### 2. Arquitetura e objetos
-- Criar bibliotecas de fachadas, telhados, varandas, portas, vitrines e mobiliário urbano.
-- Construir Shopping Central com acessos, estacionamento, circulação e interiores.
-- Adicionar modelos 3D próprios ou fontes licenciadas de mobiliário e marcos urbanos.
-- Aplicar LOD e instancing para objetos repetidos.
+### 2. Cidade organizada
+- Refinar hierarquia viária: avenidas, coletoras, ruas locais, cruzamentos, rotatórias, acessos e calçadas.
+- Separar bairros residenciais, comércio, serviços, parques e equipamentos públicos.
+- Ajustar lotes, recuos, gabaritos, fachadas, travessias e mobiliário urbano com regras consistentes.
+- Substituir volumes genéricos por modelos arquitetônicos variados, sem posicionamento aleatório.
 
-### 3. Personagem e população
-- Substituir cápsulas e esferas por personagem rigado e animado.
-- NPCs com rotas, estados simples, animações e interações.
-- Materiais de pele e cabelo, olhos com íris e brilho, roupa com tecido e costuras.
-- Loja e inventário de roupas cosméticas.
+### 3. Arquitetura e objetos reais
+- Criar bibliotecas de fachadas, telhados, varandas, portas, vitrines, iluminação e mobiliário.
+- Construir Shopping Central com acessos, estacionamento, circulação, lojas e interiores.
+- Usar modelos 3D próprios ou fontes licenciadas e registrar a licença de cada asset.
+- Adicionar LOD e instancing para objetos repetidos.
 
-### 4. Litoral, relevo e clima
-- Modelar faixa de areia larga, mar, linha d'água e ondas.
-- Construir um relevo inspirado no Morro do Careca sem tratar o modelo inicial como reprodução fiel.
-- Vegetação costeira e parque.
-- Ciclo de iluminação e clima; chuva somente com custo gráfico controlado.
+### 4. Personagem e população
+- Substituir cápsulas e esferas por personagem rigado, proporções consistentes e animações procedurais/por esqueleto.
+- NPCs com rotas, estados, animações e interações leves.
+- Materiais específicos de pele/cabelo, olhos com íris e brilho e roupa com tecido, trama e costuras.
+- Sistema de roupas compráveis, inventário e personalização cosmética.
 
-### 5. Renderização avançada
-- HDRI fotográfico/licenciado ou céu procedural calibrado em alta faixa dinâmica (a atual textura procedural é apenas uma base inicial).
-- Ambient occlusion (preferir solução de baixo custo ou baked quando apropriado).
-- Bloom e iluminação emissiva.
-- Reflexos de água e superfícies molhadas; planar reflections somente em áreas selecionadas.
-- Partículas de GPU, luz volumétrica e motion blur apenas em presets compatíveis.
-- Subsurface scattering e clearcoat em materiais específicos, sem aplicar globalmente.
+### 5. Litoral, relevo e clima
+- Refinar a faixa de areia larga e a engorda, praia, Morro do Careca e transição entre cidade e costa.
+- Evoluir água, ondas, espuma, reflexos e interação da chuva com o chão.
+- Vegetação costeira e parque com instancing e LOD.
+- Ciclo de iluminação e clima; chuva, poças, gotas e roupa molhada apenas com custo gráfico controlado.
 
-### 6. Jogabilidade e conclusão single-player
-- Colisões por forma e tamanho real dos objetos.
-- Veículos dirigíveis, tráfego e interação.
-- Atividades, lojas, pontos de interesse e salvamento local.
-- Testes de estabilidade, performance e acessibilidade dos controles.
+### 6. Renderização avançada
+- Substituir/acompanhar o céu procedural por HDRI apropriado, licenciado e calibrado.
+- Ambient occlusion (preferir solução leve ou baked quando fizer sentido).
+- Bloom já existe somente no preset Qualidade; ajustar a intensidade após teste visual.
+- Reflexos da água e planar reflections apenas em superfícies selecionadas.
+- Partículas de GPU, luz volumétrica, motion blur e wet reflections somente nos presets compatíveis.
+- Subsurface scattering, translucência e clearcoat em materiais específicos, não globalmente.
+- Calibrar temperatura de cor, falloff, practical lights e bounce light.
 
-### 7. Multiplayer
+### 7. Jogabilidade e conclusão single-player
+- Colisões por forma e dimensão dos objetos, incluindo árvores, mobiliário, portas e interiores.
+- Veículos dirigíveis, tráfego, interação, atividades, lojas e salvamento local.
+- Testes de estabilidade, FPS, memória, usabilidade e acessibilidade no navegador e no notebook-alvo.
+
+### 8. Multiplayer
 - Somente depois do single-player estar consistente e testado.
-- Exige serviço de rede/backend; GitHub Pages sozinho hospeda os arquivos estáticos, não mantém sessões multiplayer.
+- Exige serviço de rede/backend; GitHub Pages sozinho hospeda arquivos estáticos, não mantém sessões multiplayer.
 
 ## Princípios de qualidade
 
 1. Não marcar uma técnica como concluída só porque existe um nome ou configuração no código.
-2. Validar cada grande etapa no navegador e registrar erros visuais/performance.
-3. Preferir iluminação e materiais coerentes antes de empilhar pós-processamento.
-4. Preservar um preset de desempenho para GPU integrada e 8 GB de memória.
+2. Validar cada grande etapa no navegador e registrar erros visuais e desempenho.
+3. Preferir materiais, iluminação e geometria coerentes antes de empilhar pós-processamento.
+4. Preservar um preset de desempenho para GPU integrada e 8 GB de RAM.
 5. Não usar recursos externos sem verificar licença, disponibilidade e dependências.
