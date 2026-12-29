@@ -12,13 +12,13 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Edifícios distribuídos por padrões de lotes | Arquitetura procedural de proximidade: fachadas chanfradas, janelas profundas, esquadrias, portas, portões ripados, varandas, guarda-corpos, toldos, platibandas, telhados inclinados com linhas de telha, caixas d'água e condensadoras; silhuetas distantes continuam em LOD simplificado |
 | Postes e luminárias instanciados | Modelos instanciados com base metálica, poste cônico, braço curvo, corpo da luminária e difusor emissivo |
 | Árvores e janelas repetidas por instancing | Implementados; vegetação do parque usa lotes instanciados |\n| Veículos | Modelos procedurais detalhados com carroceria loft, cabine inclinada, vidros, para-brisa, faróis, lanternas, para-choques, retrovisores, rodas e aros; carros estacionados e tráfego simples na avenida |
-| Materiais procedurais de cor, normal e roughness | Implementados para terreno, ruas, calçadas, fachadas, telhados e areia |
+| Asfalto PBR | Mapas procedurais separados de albedo, normal derivada de altura e roughness; ruído multiescala, agregado, fissuras finas, trilhas de pneus e manchas úmidas com roughness reduzida |
 | Céu e ambiente | HDRI real CC0 Kloppenheim 05 (1K) carregado do Poly Haven com PMREM; céu procedural permanece como fallback |
 | Shadow mapping e PCF soft shadows | Configurados; qualidade visual ainda precisa de avaliação |
 | Iluminação hemisférica/direcional e tone mapping ACES | Configurados |
-| Ambient occlusion | GTAO screen-space no preset Qualidade; precisa de avaliação visual/FPS no equipamento-alvo |
-| Emissive bloom | Pass opcional no preset Qualidade; precisa de teste no equipamento-alvo |
-| Água com ondas geométricas suaves | Implementada como primeira animação procedural; não é simulação física |
+| Ambient occlusion | GTAO screen-space no preset Equilibrado e Qualidade, com intensidade maior no preset superior; precisa de avaliação visual/FPS no equipamento-alvo |
+| Emissive bloom | Bloom moderado no preset Equilibrado e mais forte no preset Qualidade; precisa de teste no equipamento-alvo |
+| Água | Malha com ondas animadas, Fresnel, glints, crest highlights e espuma procedural na zona de arrebentação; ainda não é simulação física de fluidos |\n| Reflexos planares | Um espelho planar pequeno em poça da avenida para refletir veículos/ambiente; limitado a uma área por custo |\n| Partículas | Pool de partículas reutilizável para spray de pneus quando os carros atravessam a faixa molhada |\n| Motion blur | Desfoque direcional sutil de tela no preset Qualidade quando um carro está visível e próximo; efeito de câmera, não blur isolado por objeto |
 | Câmera em terceira pessoa | Orientação corrigida, sensibilidade configurável, zoom e teste de colisão contra edifícios no código |
 | Teclas e movimento | WASD com oito direções, diagonais normalizadas, colisão com deslizamento por eixo e testes automatizados |
 | Pulo | Espaço com gravidade, arco vertical, aterrissagem e animação sincronizada com a duração física; Jump para salto parado/caminhando e RunningJump somente ao saltar correndo |
@@ -44,7 +44,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 - Criar bibliotecas de fachadas, telhados, varandas, portas, vitrines, iluminação e mobiliário.
 - Construir Shopping Central com acessos, estacionamento, circulação, lojas e interiores.
 - Usar modelos 3D próprios ou fontes licenciadas e registrar a licença de cada asset.
-- Adicionar LOD e instancing para objetos repetidos. O LOD distante já permanece simplificado; ampliar o sistema por distância e validar transições no navegador.
+- LOD e instancing para objetos repetidos. O LOD distante permanece simplificado; vegetação de rua e parque usam instancing. Ampliar e validar transições no navegador.
 
 ### 4. Personagem e população
 - Refinar a malha humana procedural original e expandi-la para variedade de corpos, cabelos, tons de pele, roupas e sistema de personalização; só reintroduzir GLBs externos após validar frontal/eixos e rig.
@@ -61,10 +61,10 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 
 ### 6. Renderização avançada
 - Substituir/acompanhar o céu procedural por HDRI apropriado, licenciado e calibrado.
-- GTAO screen-space já está no preset Qualidade; calibrar custo e aparência e considerar AO baked nos modelos estáticos.
+- GTAO screen-space está nos presets Equilibrado e Qualidade; calibrar custo e aparência e considerar AO baked nos modelos estáticos.
 - Bloom já existe somente no preset Qualidade; ajustar a intensidade após teste visual.
-- Reflexos da água e planar reflections apenas em superfícies selecionadas.
-- Partículas de GPU, luz volumétrica, motion blur e wet reflections somente nos presets compatíveis.
+- Reflexos da água e planar reflections em superfícies selecionadas; a primeira poça com planar reflection já foi integrada.
+- Partículas de spray de pneus já usam pool de pontos com movimento e gravidade; ampliar para chuva/poças. Motion blur direcional leve já existe no preset Qualidade. Luz volumétrica/God rays e wet cloth continuam pendentes.
 - Subsurface scattering, translucência e clearcoat em materiais específicos, não globalmente.
 - Calibrar temperatura de cor, falloff, practical lights e bounce light.
 

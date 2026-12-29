@@ -866,15 +866,15 @@ try {
     shader.uniforms.uOceanTime = { value: 0 };
     shader.vertexShader = shader.vertexShader.replace(
       '#include <common>',
-      '#include <common>\\nvarying vec3 vOceanWorldPosition;'
+      '#include <common>\nvarying vec3 vOceanWorldPosition;'
     );
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
-      '#include <begin_vertex>\\nvOceanWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+      '#include <begin_vertex>\nvOceanWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;'
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
-      '#include <common>\\nvarying vec3 vOceanWorldPosition;\\nuniform float uOceanTime;'
+      '#include <common>\nvarying vec3 vOceanWorldPosition;\nuniform float uOceanTime;'
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <tonemapping_fragment>',
