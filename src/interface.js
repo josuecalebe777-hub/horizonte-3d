@@ -82,9 +82,11 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
   }
 
   function renderBindings() {
-    for (const [action, label] of Object.entries(BINDING_LABELS)) {
+    for (const action of Object.keys(BINDING_LABELS)) {
       const button = document.querySelector(`[data-bind-key="${action}"]`);
+      const helpLabel = document.querySelector(`#help-${action}`);
       if (button) button.textContent = keyLabel(bindings[action]);
+      if (helpLabel) helpLabel.textContent = keyLabel(bindings[action]);
     }
   }
 
