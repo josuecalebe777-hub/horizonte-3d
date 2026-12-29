@@ -257,37 +257,47 @@ export function createArchitecturalBuilding(THREE, {
   return { group, blocker: shell, width, depth, height };
 }
 
+export function sampleLoftProfile(sections, longitudinalPosition) {
+  if (!Array.isArray(sections) || sections.length < 2 || !Number.isFinite(longitudinalPosition)) {
+    throw new TypeError('A loft profile needs at least two sections and a finite position.');
+  }
+  const position = THREElessClamp(longitudinalPosition, 0, sections.length - 1);
+  // Clamp the segment index itself, not the floating-point position just below
+  // the last section. Subtracting Number.EPSILON from 3 can still round to 3.
+  const sectionIndex = Math.min(sections.length - 2, Math.floor(position));
+  const t = position - sectionIndex;
+  const interpolate = (p0, p1, p2, p3) => 0.5 * (
+    2 * p1 + (-p0 + p2) * t +
+    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
+    (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t
+  );
+  return Array.from({ length: 5 }, (_, field) => interpolate(
+    sections[Math.max(0, sectionIndex - 1)][field],
+    sections[sectionIndex][field],
+    sections[sectionIndex + 1][field],
+    sections[Math.min(sections.length - 1, sectionIndex + 2)][field]
+  ));
+}
+
+function THREElessClamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
 function loftGeometry(THREE, sections) {
-  // Smooth high-resolution longitudinal loft: 6 authored profile stations become
-  // 41 cross-sections, each with a rounded 16-point superellipse perimeter.
+  // Smooth high-resolution longitudinal loft: authored profile stations become
+  // evenly spaced cross-sections with a rounded 16-point perimeter.
   const ring = 16;
   const stepsPerSection = 8;
   const vertices = [];
   const indices = [];
   const uvs = [];
-  const interpolate = (p0, p1, p2, p3, t) => 0.5 * (
-    2 * p1 + (-p0 + p2) * t +
-    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
-    (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t
-  );
-  const getProfileValue = (sectionIndex, field, t) => {
-    const p1 = sections[sectionIndex][field];
-    const p2 = sections[sectionIndex + 1][field];
-    const p0 = sections[Math.max(0, sectionIndex - 1)][field];
-    const p3 = sections[Math.min(sections.length - 1, sectionIndex + 2)][field];
-    return interpolate(p0, p1, p2, p3, t);
-  };
-
   const longitudinalSteps = (sections.length - 1) * stepsPerSection;
+
   for (let s = 0; s <= longitudinalSteps; s++) {
-    const raw = Math.min(sections.length - 1 - Number.EPSILON, s / stepsPerSection);
-    const sectionIndex = Math.floor(raw);
-    const t = Math.min(1, raw - sectionIndex);
-    const z = getProfileValue(sectionIndex, 0, t);
-    const width = Math.max(0.01, getProfileValue(sectionIndex, 1, t));
-    const base = getProfileValue(sectionIndex, 2, t);
-    const shoulder = getProfileValue(sectionIndex, 3, t);
-    const top = Math.max(shoulder + 0.02, getProfileValue(sectionIndex, 4, t));
+    const [z, profileWidth, base, shoulder, profileTop] =
+      sampleLoftProfile(sections, s / stepsPerSection);
+    const width = Math.max(0.01, profileWidth);
+    const top = Math.max(shoulder + 0.02, profileTop);
 
     for (let i = 0; i < ring; i++) {
       const angle = -Math.PI * 2 * i / ring;

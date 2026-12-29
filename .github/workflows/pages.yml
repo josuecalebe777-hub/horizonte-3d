@@ -32,7 +32,7 @@ jobs:
           node --check --input-type=module < src/avatar-loader.mjs
           node --check --input-type=module < src/jump.mjs
           node --check --input-type=module < src/animation-state.mjs
-          node --test tests/movement.test.mjs tests/input-bindings.test.mjs tests/jump.test.mjs tests/animation-state.test.mjs tests/asphalt-maps.test.mjs
+          node --test tests/movement.test.mjs tests/input-bindings.test.mjs tests/jump.test.mjs tests/animation-state.test.mjs tests/asphalt-maps.test.mjs tests/city-assets.test.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
