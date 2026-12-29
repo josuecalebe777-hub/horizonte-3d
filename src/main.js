@@ -522,7 +522,7 @@ try {
     const dt = Math.min((now - lastTime) / 1000, 0.04);
     lastTime = now;
 
-    if (started) {
+    if (started && !document.querySelector('.game-panel.open')) {
       const forward = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
       const sideways = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
       const inputLength = Math.hypot(forward, sideways) || 1;
