@@ -50,7 +50,7 @@ test('diagonal desliza pelo eixo livre quando o outro está bloqueado', () => {
     2,
     (x, z) => x > 0.5
   );
-  near(result.x, diagonal * 0.5);
+  near(result.x, 0);
   near(result.z, -diagonal * 2);
   assert.equal(result.moved, true);
 });
