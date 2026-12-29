@@ -101,7 +101,7 @@ try {
     const material = tileMaterial(sidewalkMaterial, width, length, 4);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), material);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(x, 0.12, z);
+    mesh.position.set(x, 0.07, z);
     mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
