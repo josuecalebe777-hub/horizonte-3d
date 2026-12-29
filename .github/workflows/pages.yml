@@ -25,11 +25,12 @@ jobs:
           node --check --input-type=module < src/interface.js
           node --check --input-type=module < src/materials.js
           node --check --input-type=module < src/movement.mjs
+          node --check --input-type=module < src/input-bindings.mjs
           node --check --input-type=module < src/character.mjs
           node --check --input-type=module < src/avatar-loader.mjs
           node --check --input-type=module < src/jump.mjs
           node --check --input-type=module < src/animation-state.mjs
-          node --test tests/movement.test.mjs tests/jump.test.mjs tests/animation-state.test.mjs
+          node --test tests/movement.test.mjs tests/input-bindings.test.mjs tests/jump.test.mjs tests/animation-state.test.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

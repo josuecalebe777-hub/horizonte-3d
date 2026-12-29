@@ -1,11 +1,4 @@
-const DEFAULT_BINDINGS = Object.freeze({
-  forward: 'KeyW',
-  backward: 'KeyS',
-  left: 'KeyA',
-  right: 'KeyD',
-  sprint: 'ShiftLeft',
-  jump: 'Space'
-});
+import { DEFAULT_BINDINGS, normalizeBindings } from './input-bindings.mjs';
 
 const BINDING_LABELS = {
   forward: 'Avançar',
@@ -51,6 +44,7 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
   };
 
   let bindings = { ...DEFAULT_BINDINGS };
+  let bindingsRepaired = false;
   let captureAction = null;
   let captureButton = null;
   let sensitivity = 1;
@@ -63,15 +57,10 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
     const saved = JSON.parse(localStorage.getItem('horizonte-input-settings-v3') || 'null');
     if (saved && typeof saved === 'object') {
       if (saved.bindings && typeof saved.bindings === 'object') {
-        const actions = Object.keys(DEFAULT_BINDINGS);
-        const codes = actions.map(action => saved.bindings[action]);
-        const validCode = code => typeof code === 'string' &&
-          /^(Key[A-Z]|Digit[0-9]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Control(Left|Right)|Alt(Left|Right)|Space)$/.test(code);
-        // Ignore stale or duplicated saved mappings instead of letting two
-        // actions compete for the same physical key.
-        if (codes.every(validCode) && new Set(codes).size === actions.length) {
-          bindings = Object.fromEntries(actions.map((action, index) => [action, codes[index]]));
-        }
+        bindings = normalizeBindings(saved.bindings);
+        // Repair the previously reversed A/D pair in existing browser saves.
+        // The repaired mapping is persisted below so it does not return.
+        bindingsRepaired = JSON.stringify(bindings) !== JSON.stringify(saved.bindings);
       }
       if (Number.isFinite(saved.sensitivity)) sensitivity = Math.min(2, Math.max(0.5, saved.sensitivity));
       invertY = saved.invertY === true;
@@ -87,6 +76,8 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
       bindingStatus.textContent = 'Preferências ativas apenas nesta sessão.';
     }
   }
+
+  if (bindingsRepaired) saveSettings();
 
   function renderBindings() {
     for (const action of Object.keys(BINDING_LABELS)) {
