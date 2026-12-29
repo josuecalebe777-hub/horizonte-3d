@@ -52,16 +52,13 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.strokeStyle = '#536268'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(px(0), 0); ctx.lineTo(px(0), h); ctx.moveTo(0, pz(0)); ctx.lineTo(w, pz(0)); ctx.stroke();
     ctx.strokeStyle = '#78888a'; ctx.lineWidth = 2;
-    for (let x = -180; x <= 180; x += 36) {
-      ctx.beginPath(); ctx.moveTo(px(x), 0); ctx.lineTo(px(x), h); ctx.stroke();
-    }
-    for (let z = -180; z <= 180; z += 36) {
-      ctx.beginPath(); ctx.moveTo(0, pz(z)); ctx.lineTo(w, pz(z)); ctx.stroke();
-    }
+    ctx.beginPath(); ctx.moveTo(px(0), 0); ctx.lineTo(px(0), h); ctx.moveTo(0, pz(0)); ctx.lineTo(w, pz(0)); ctx.stroke();
+    ctx.strokeStyle = '#a4b0ad'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(px(40), pz(-52)); ctx.lineTo(px(40), pz(52)); ctx.stroke();
     ctx.fillStyle = '#b8a88f'; ctx.fillRect(px(-109), pz(-86), 70, 46);
     ctx.fillStyle = '#b6d8c4'; ctx.fillRect(px(82), pz(83), 46, 40);
-    ctx.fillStyle = '#4a8c9a'; ctx.fillRect(0, pz(-185), w, h - pz(-185));
-    ctx.fillStyle = '#e7d5ad'; ctx.fillRect(0, pz(-170), w, 9);
+    ctx.fillStyle = '#4a8c9a'; ctx.fillRect(0, 0, w, pz(-200));
+    ctx.fillStyle = '#e7d5ad'; ctx.fillRect(0, pz(-185), w, 7);
     const marker = (x, z, color, radius = 4) => {
       ctx.fillStyle = color; ctx.beginPath(); ctx.arc(px(x), pz(z), radius, 0, Math.PI * 2); ctx.fill();
     };
