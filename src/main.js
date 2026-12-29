@@ -101,7 +101,10 @@ try {
                    (valueNoise(x * 0.085, z * 0.085) - 0.5) * 1.0;
     const roadMask = Math.min(distanceToStreet(x), distanceToStreet(z));
     const flatten = THREE.MathUtils.smoothstep(roadMask, 7.0, 14.5);
-    return relief * flatten;
+    const inMallPad = x > -153 && x < -17 && z > -153 && z < -17;
+    const inParkPad = x > 85 && x < 153 && z > -85 && z < -17;
+    const zoneFactor = inMallPad ? 0.025 : inParkPad ? 0.58 : 1;
+    return relief * flatten * zoneFactor;
   }
 
   const terrainGeometry = new THREE.PlaneGeometry(460, 460, 150, 150);
@@ -434,6 +437,27 @@ try {
   field.position.set(105, stadiumBase + 0.1, 60);
   scene.add(field);
 
+
+  // Two gently conforming pedestrian paths establish a simple park circulation loop.
+  function addTerrainPath(centerX, centerZ, width, length) {
+    const geometry = new THREE.PlaneGeometry(width, length, 2, 28);
+    geometry.rotateX(-Math.PI / 2);
+    const positions = geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      const worldX = centerX + positions.getX(i);
+      const worldZ = centerZ + positions.getZ(i);
+      positions.setY(i, terrainHeight(worldX, worldZ) + 0.09);
+    }
+    geometry.computeVertexNormals();
+    const material = tileMaterial(sidewalkMaterial, width, length, 4);
+    const path = new THREE.Mesh(geometry, material);
+    path.position.set(centerX, 0, centerZ);
+    path.receiveShadow = true;
+    scene.add(path);
+  }
+  addTerrainPath(119, -51, 2.8, 58);
+  addTerrainPath(119, -51, 58, 2.8);
+
   const trunkGeometry = new THREE.CylinderGeometry(0.18, 0.25, 2.4, 7);
   const crownGeometry = new THREE.SphereGeometry(1.6, 10, 8);
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x66503b, roughness: 0.95 });
@@ -446,7 +470,7 @@ try {
   for (let i = 0; i < treeCount; i++) {
     const x = 119 + (hash(i, 19) - 0.5) * 54;
     const z = -51 + (hash(i, 83) - 0.5) * 54;
-    if (Math.abs(x) < 12 || Math.abs(z) < 12) continue;
+    if (Math.abs(x - 119) < 3.6 || Math.abs(z + 51) < 3.6) continue;
     const y = terrainHeight(x, z);
     dummy.position.set(x, y + 1.2, z);
     dummy.scale.setScalar(0.75 + hash(i, 5) * 0.65);
