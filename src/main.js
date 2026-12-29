@@ -116,7 +116,7 @@ try {
 
   function addVerticalStreet(line) {
     const segments = line > mallDistrict.minX && line < mallDistrict.maxX
-      ? [{ center: -186.5, length: 67 }, { center: 101.5, length: 203 }]
+      ? [{ center: -186.5, length: 67 }, { center: 101.5, length: 237 }]
       : [{ center: 0, length: 440 }];
     for (const segment of segments) {
       addRoad(line, segment.center, 7.5, segment.length);
