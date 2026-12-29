@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { createArchitecturalBuilding, createVehicle } from './city-assets.mjs';
 
 const canvas = document.querySelector('#world');
 const loading = document.querySelector('#loading');
@@ -266,20 +267,28 @@ try {
     addHorizontalStreet(line);
   }
 
-  // Streetlight poles and warm fixtures share instanced geometry to keep draw calls low.
-  const lampPoleGeometry = new THREE.CylinderGeometry(0.075, 0.11, 4.6, 6);
-  const lampHeadGeometry = new THREE.BoxGeometry(0.68, 0.18, 0.28);
-  const lampPoleMaterial = new THREE.MeshStandardMaterial({ color: 0x465154, roughness: 0.72, metalness: 0.38 });
-  const lampHeadMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffe4b8, emissive: 0xffad63, emissiveIntensity: 0.65, roughness: 0.4
-  });
+  // Fully shaped streetlights: tapered steel pole, curved outreach arm, luminaire shell and diffuser.
+  const lampPoleGeometry = new THREE.CylinderGeometry(0.075, 0.13, 4.8, 12);
+  const lampBaseGeometry = new THREE.CylinderGeometry(0.20, 0.24, 0.22, 12);
+  const lampArmCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 4.47, 0),
+    new THREE.Vector3(0, 4.72, -0.48),
+    new THREE.Vector3(0, 4.65, -1.05),
+    new THREE.Vector3(0, 4.48, -1.38)
+  ]);
+  const lampArmGeometry = new THREE.TubeGeometry(lampArmCurve, 12, 0.055, 7, false);
+  const lampBodyGeometry = new THREE.SphereGeometry(0.34, 12, 8);
+  const lampDiffuserGeometry = new THREE.SphereGeometry(0.24, 12, 8);
+  const lampPoleMaterial = new THREE.MeshStandardMaterial({ color: 0x465154, roughness: 0.62, metalness: 0.62 });
+  const lampBaseMaterial = new THREE.MeshStandardMaterial({ color: 0x293338, roughness: 0.72, metalness: 0.68 });
+  const lampBodyMaterial = new THREE.MeshStandardMaterial({ color: 0x323c40, roughness: 0.48, metalness: 0.58 });
+  const lampDiffuserMaterial = new THREE.MeshStandardMaterial({ color: 0xffe8c4, emissive: 0xffbd72, emissiveIntensity: 1.05, roughness: 0.28 });
   const lampPositions = [];
   const addLamp = (x, z, rotation = 0) => lampPositions.push({ x, z, rotation });
 
   for (const line of gridLines) {
     const verticalSegments = getVerticalStreetSegments(line);
     const horizontalSegments = getHorizontalStreetSegments(line);
-
     for (const segment of verticalSegments) {
       let index = 0;
       for (let z = segment.start + 28; z < segment.end - 12; z += 76, index++) {
@@ -298,24 +307,38 @@ try {
 
   if (lampPositions.length) {
     const poleBatch = new THREE.InstancedMesh(lampPoleGeometry, lampPoleMaterial, lampPositions.length);
-    const headBatch = new THREE.InstancedMesh(lampHeadGeometry, lampHeadMaterial, lampPositions.length);
+    const baseBatch = new THREE.InstancedMesh(lampBaseGeometry, lampBaseMaterial, lampPositions.length);
+    const armBatch = new THREE.InstancedMesh(lampArmGeometry, lampPoleMaterial, lampPositions.length);
+    const bodyBatch = new THREE.InstancedMesh(lampBodyGeometry, lampBodyMaterial, lampPositions.length);
+    const diffuserBatch = new THREE.InstancedMesh(lampDiffuserGeometry, lampDiffuserMaterial, lampPositions.length);
     const lampTransform = new THREE.Object3D();
     lampPositions.forEach((lamp, index) => {
-      lampTransform.position.set(lamp.x, 2.3, lamp.z);
+      lampTransform.position.set(lamp.x, 2.4, lamp.z);
       lampTransform.rotation.set(0, lamp.rotation, 0);
       lampTransform.scale.set(1, 1, 1);
       lampTransform.updateMatrix();
       poleBatch.setMatrixAt(index, lampTransform.matrix);
-
-      lampTransform.position.set(lamp.x, 4.55, lamp.z);
+      lampTransform.position.set(lamp.x, 0.12, lamp.z);
       lampTransform.updateMatrix();
-      headBatch.setMatrixAt(index, lampTransform.matrix);
+      baseBatch.setMatrixAt(index, lampTransform.matrix);
+      lampTransform.position.set(lamp.x, 0, lamp.z);
+      lampTransform.updateMatrix();
+      armBatch.setMatrixAt(index, lampTransform.matrix);
+      lampTransform.position.set(lamp.x, 4.48, lamp.z);
+      lampTransform.scale.set(1.0, 0.36, 1.55);
+      lampTransform.updateMatrix();
+      bodyBatch.setMatrixAt(index, lampTransform.matrix);
+      lampTransform.position.set(lamp.x, 4.33, lamp.z - Math.cos(lamp.rotation) * 1.38);
+      lampTransform.scale.set(1.05, 0.24, 1.55);
+      lampTransform.updateMatrix();
+      diffuserBatch.setMatrixAt(index, lampTransform.matrix);
     });
-    poleBatch.instanceMatrix.needsUpdate = true;
-    headBatch.instanceMatrix.needsUpdate = true;
-    poleBatch.castShadow = true;
-    headBatch.castShadow = false;
-    scene.add(poleBatch, headBatch);
+    for (const batch of [poleBatch, baseBatch, armBatch, bodyBatch, diffuserBatch]) {
+      batch.instanceMatrix.needsUpdate = true;
+      batch.castShadow = batch === poleBatch || batch === armBatch;
+      batch.receiveShadow = true;
+    }
+    scene.add(poleBatch, baseBatch, armBatch, bodyBatch, diffuserBatch);
   }
   for (let n = -210; n <= 210; n += 18) {
     const dashA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 5), markingMaterial);
@@ -361,6 +384,19 @@ try {
   const windowGeometry = new THREE.BoxGeometry(2.0, 1.05, 0.08);
   function addBuilding(x, z, width, depth, height, variant = 0, includeCollider = true) {
     const base = terrainHeight(x, z);
+    const distanceFromCenter = Math.hypot(x, z);
+    if (distanceFromCenter < 150) {
+      const asset = createArchitecturalBuilding(THREE, {
+        x, z, width, depth, height, variant, groundY: base,
+        buildingMaterials, roofMaterial, windowMaterial
+      });
+      scene.add(asset.group);
+      cameraBlockers.push(asset.blocker);
+      if (includeCollider) colliders.push({ x, z, halfX: width / 2 + 0.18, halfZ: depth / 2 + 0.18 });
+      return asset.blocker;
+    }
+
+    // Distant silhouettes stay intentionally lean; detailed architecture is streamed into the near field.
     const material = buildingMaterials[Math.abs(variant) % buildingMaterials.length];
     const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
     body.position.set(x, base + height / 2, z);
@@ -368,33 +404,11 @@ try {
     body.receiveShadow = true;
     scene.add(body);
     cameraBlockers.push(body);
-
-    const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(width + 0.25, 0.3, depth + 0.25),
-      roofMaterial
-    );
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.25, 0.3, depth + 0.25), roofMaterial);
     roof.position.set(x, base + height + 0.15, z);
     roof.castShadow = true;
     scene.add(roof);
     cameraBlockers.push(roof);
-
-    const floors = Math.max(1, Math.floor(height / 3.2));
-    for (let floor = 0; floor < floors; floor++) {
-      for (const side of [-1, 1]) {
-        const windowX = x + side * width * 0.27;
-        const windowY = base + 1.8 + floor * 3.1;
-        const frontZ = z + depth / 2;
-        const backZ = z - depth / 2;
-        windowInstances.push({ x: windowX, y: windowY, z: frontZ + 0.05, ry: 0 });
-        windowInstances.push({ x: windowX, y: windowY, z: backZ - 0.05, ry: Math.PI });
-        windowFrameInstances.push({ x: windowX, y: windowY, z: frontZ + 0.018, ry: 0 });
-        windowFrameInstances.push({ x: windowX, y: windowY, z: backZ - 0.018, ry: Math.PI });
-      }
-      // Thin projecting floor bands create readable architectural rhythm.
-      const bandY = base + 0.48 + floor * 3.2;
-      facadeBandInstances.push({ x, y: bandY, z: z + depth / 2 + 0.12, sx: width + 0.18, sy: 0.12, sz: 0.22 });
-      facadeBandInstances.push({ x, y: bandY, z: z - depth / 2 - 0.12, sx: width + 0.18, sy: 0.12, sz: 0.22 });
-    }
     if (includeCollider) colliders.push({ x, z, halfX: width / 2, halfZ: depth / 2 });
     return body;
   }
@@ -410,7 +424,7 @@ try {
       // The center rows are the two primary avenues (x=0 and z=0).
       // Do not generate building meshes or colliders on top of those roads.
       const mainAvenueCorridor = bx === 0 || bz === 0;
-      const centralCivicCore = Math.abs(bx) < 2 && Math.abs(bz) < 2;
+      const centralCivicCore = bx === 0 && bz === 0;
       if (mainAvenueCorridor || reservedForSpecialDistrict || centralCivicCore) continue;
 
       const pattern = Math.floor(hash(bx + 30, bz + 30) * 3);
@@ -426,11 +440,14 @@ try {
 
       lots.forEach((lot, index) => {
         const variation = hash(bx * 11 + index, bz * 7 - index);
-        const height = pattern === 0
-          ? 18 + variation * 20
-          : pattern === 1
-            ? 10 + variation * 16
-            : 7 + variation * 9;
+        const landmarkMidrise = pattern === 0 && variation > 0.76;
+        const height = landmarkMidrise
+          ? 13.5 + variation * 7.5
+          : pattern === 0
+            ? 5.8 + variation * 2.7
+            : pattern === 1
+              ? 5.0 + variation * 3.0
+              : 4.2 + variation * 2.3;
         const slightSetback = (hash(bx + index * 3, bz - 9) - 0.5) * 1.2;
         addBuilding(blockX + lot.x + slightSetback, blockZ + lot.z, lot.width, lot.depth, height, bx + bz + index);
       });
@@ -488,6 +505,44 @@ try {
     bands.castShadow = true;
     bands.receiveShadow = true;
     scene.add(bands);
+  }
+
+  // A mixed fleet gives the first neighbourhood a lived-in scale.
+  const parkedVehicles = [];
+  const parkedCarSpecs = [
+    { x: 17, z: -126, rotation: 0, color: 0xd8d9d3, style: 'hatch' },
+    { x: 17, z: -82, rotation: 0, color: 0x355b77, style: 'sedan' },
+    { x: -17, z: -116, rotation: Math.PI, color: 0x9b3f34, style: 'hatch' },
+    { x: -17, z: -68, rotation: Math.PI, color: 0x252c31, style: 'suv' },
+    { x: 17, z: 78, rotation: 0, color: 0xb7b9b7, style: 'suv' },
+    { x: -17, z: 122, rotation: Math.PI, color: 0x6b8d83, style: 'sedan' },
+    { x: -112, z: 17, rotation: Math.PI / 2, color: 0xe0c9a2, style: 'hatch' },
+    { x: -66, z: 17, rotation: Math.PI / 2, color: 0x4a5c87, style: 'sedan' },
+    { x: 78, z: -17, rotation: -Math.PI / 2, color: 0x913e36, style: 'hatch' },
+    { x: 126, z: -17, rotation: -Math.PI / 2, color: 0xd4d2c9, style: 'suv' }
+  ];
+  for (const spec of parkedCarSpecs) {
+    const vehicle = createVehicle(THREE, { color: spec.color, style: spec.style });
+    vehicle.group.position.set(spec.x, terrainHeight(spec.x, spec.z) + 0.08, spec.z);
+    vehicle.group.rotation.y = spec.rotation;
+    scene.add(vehicle.group);
+    parkedVehicles.push({ ...spec, vehicle });
+    colliders.push({ x: spec.x, z: spec.z, halfX: spec.rotation % Math.PI === 0 ? vehicle.halfWidth : vehicle.halfLength, halfZ: spec.rotation % Math.PI === 0 ? vehicle.halfLength : vehicle.halfWidth });
+    cameraBlockers.push(vehicle.shell);
+  }
+
+  // A small amount of moving traffic keeps the main avenues from feeling like a static diorama.
+  const trafficVehicles = [
+    { x: -3.3, z: -104, direction: 1, speed: 3.5, color: 0xb6c0c4, style: 'sedan' },
+    { x: 3.3, z: -32, direction: -1, speed: 4.0, color: 0x374d61, style: 'suv' },
+    { x: -3.3, z: 62, direction: 1, speed: 3.0, color: 0x9a3c32, style: 'hatch' },
+    { x: 3.3, z: 148, direction: -1, speed: 3.7, color: 0xd6d0c5, style: 'sedan' }
+  ];
+  for (const traffic of trafficVehicles) {
+    traffic.vehicle = createVehicle(THREE, { color: traffic.color, style: traffic.style });
+    traffic.vehicle.group.position.set(traffic.x, terrainHeight(traffic.x, traffic.z) + 0.08, traffic.z);
+    traffic.vehicle.group.rotation.y = traffic.direction > 0 ? Math.PI : 0;
+    scene.add(traffic.vehicle.group);
   }
 
   // Shopping Central: exterior three-floor massing, glazed bands and parking study.
@@ -770,6 +825,13 @@ try {
     seaPositions.needsUpdate = true;
     seaGeometry.computeVertexNormals();
     shoreFoam.position.x = Math.sin(waveTime * 0.42) * 0.28;
+
+    for (const traffic of trafficVehicles) {
+      traffic.z += traffic.speed * traffic.direction * dt;
+      if (traffic.z > 215) traffic.z = -215;
+      if (traffic.z < -215) traffic.z = 215;
+      traffic.vehicle.group.position.set(traffic.x, terrainHeight(traffic.x, traffic.z) + 0.08, traffic.z);
+    }
 
     let moving = false;
     let sprinting = false;

@@ -9,9 +9,9 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Mundo 3D em perspectiva e terreno procedural | Implementados |
 | Avenidas, ruas secundárias, calçadas e quadras | Primeira malha implementada; corredores das duas avenidas principais ficam livres de edifícios/colliders e o ponto inicial está no cruzamento |
 | Superquadra do Shopping Central/estacionamento e superquadra do parque | Reservas espaciais implementadas |
-| Edifícios distribuídos por padrões de lotes | Volumes provisórios com molduras de janelas e faixas de pavimento instanciadas; ainda faltam fachadas arquitetônicas finais e modelos próprios |
-| Postes e luminárias instanciados | Implementados; cabeças com material emissivo |
-| Árvores e janelas repetidas por instancing | Implementados |
+| Edifícios distribuídos por padrões de lotes | Arquitetura procedural de proximidade: fachadas chanfradas, janelas profundas, esquadrias, portas, portões ripados, varandas, guarda-corpos, toldos, platibandas, telhados inclinados com linhas de telha, caixas d'água e condensadoras; silhuetas distantes continuam em LOD simplificado |
+| Postes e luminárias instanciados | Modelos instanciados com base metálica, poste cônico, braço curvo, corpo da luminária e difusor emissivo |
+| Árvores e janelas repetidas por instancing | Implementados; vegetação do parque usa lotes instanciados |\n| Veículos | Modelos procedurais detalhados com carroceria loft, cabine inclinada, vidros, para-brisa, faróis, lanternas, para-choques, retrovisores, rodas e aros; carros estacionados e tráfego simples na avenida |
 | Materiais procedurais de cor, normal e roughness | Implementados para terreno, ruas, calçadas, fachadas, telhados e areia |
 | Céu e ambiente | HDRI real CC0 Kloppenheim 05 (1K) carregado do Poly Haven com PMREM; céu procedural permanece como fallback |
 | Shadow mapping e PCF soft shadows | Configurados; qualidade visual ainda precisa de avaliação |
@@ -37,14 +37,14 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 ### 2. Cidade organizada
 - Refinar hierarquia viária: avenidas, coletoras, ruas locais, cruzamentos, rotatórias, acessos e calçadas.
 - Separar bairros residenciais, comércio, serviços, parques e equipamentos públicos.
-- Ajustar lotes, recuos, gabaritos, fachadas, travessias e mobiliário urbano com regras consistentes.
+- Ajustar lotes, recuos, gabaritos, fachadas, travessias e mobiliário urbano com regras consistentes. A primeira área próxima ao ponto inicial agora recebe edifícios detalhados em vez de um vazio central.
 - Substituir volumes genéricos por modelos arquitetônicos variados, sem posicionamento aleatório.
 
 ### 3. Arquitetura e objetos reais
 - Criar bibliotecas de fachadas, telhados, varandas, portas, vitrines, iluminação e mobiliário.
 - Construir Shopping Central com acessos, estacionamento, circulação, lojas e interiores.
 - Usar modelos 3D próprios ou fontes licenciadas e registrar a licença de cada asset.
-- Adicionar LOD e instancing para objetos repetidos.
+- Adicionar LOD e instancing para objetos repetidos. O LOD distante já permanece simplificado; ampliar o sistema por distância e validar transições no navegador.
 
 ### 4. Personagem e população
 - Refinar a malha humana procedural original e expandi-la para variedade de corpos, cabelos, tons de pele, roupas e sistema de personalização; só reintroduzir GLBs externos após validar frontal/eixos e rig.
@@ -70,7 +70,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 
 ### 7. Jogabilidade e conclusão single-player
 - Colisões por forma e dimensão dos objetos, incluindo árvores, mobiliário, portas e interiores.
-- Veículos dirigíveis, tráfego, interação, atividades, lojas e salvamento local.
+- Veículos dirigíveis e colisões de tráfego ainda pendentes; o tráfego visual implementado nesta etapa é uma simulação simples de percurso na avenida. Interação, atividades, lojas e salvamento local continuam pendentes.
 - Testes de estabilidade, FPS, memória, usabilidade e acessibilidade no navegador e no notebook-alvo.
 
 ### 8. Multiplayer
@@ -84,3 +84,14 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 3. Preferir materiais, iluminação e geometria coerentes antes de empilhar pós-processamento.
 4. Preservar um preset de desempenho para GPU integrada e 8 GB de RAM.
 5. Não usar recursos externos sem verificar licença, disponibilidade e dependências.
+
+
+## Entrega visual — bairro-piloto (29/12/2026)
+
+- Reorganizada a ocupação de quadras: os quarteirões imediatamente próximos ao cruzamento inicial deixaram de ser excluídos em bloco.
+- As construções a até 150 m do centro usam a biblioteca procedural arquitetônica detalhada; construções distantes permanecem em geometria simplificada para reduzir custo de renderização.
+- Casas baixas recebem telhados de duas águas, garagem ripada, entrada, esquadrias, janelas com vidro, beirais, jardineiras e detalhes de fachada.
+- Edifícios mais altos recebem platibandas, entrada comercial envidraçada, equipamentos no telhado, janelas laterais, condensadoras e sacadas selecionadas.
+- Postes agora possuem base metálica, corpo cônico, braço curvo e luminária com difusor emissivo, mantendo instancing.
+- Foram adicionados dez veículos estacionados e quatro veículos em movimento lento na avenida. Ainda não são dirigíveis e não possuem física de trânsito.
+- A aparência e o desempenho precisam de validação visual no browser e no notebook-alvo. Os testes automatizados de lógica não substituem essa validação.

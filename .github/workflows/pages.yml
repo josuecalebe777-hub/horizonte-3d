@@ -24,6 +24,7 @@ jobs:
           node --check --input-type=module < src/main.js
           node --check --input-type=module < src/interface.js
           node --check --input-type=module < src/materials.js
+          node --check --input-type=module < src/city-assets.mjs
           node --check --input-type=module < src/movement.mjs
           node --check --input-type=module < src/input-bindings.mjs
           node --check --input-type=module < src/character.mjs

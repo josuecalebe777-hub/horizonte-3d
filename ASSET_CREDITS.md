@@ -20,3 +20,9 @@
 ## Observação
 
 Os créditos identificam as fontes e suas licenças. Isso não significa que todos os prédios já sejam modelos reais nem que todos os efeitos listados no roteiro estejam concluídos.
+
+
+## Modelos de cidade e veículos
+
+- `src/city-assets.mjs`: modelos procedurais originais do projeto, escritos para Three.js. Não utilizam arquivos externos de terceiros.
+- Casas, edifícios e veículos são montados a partir de malhas próprias com materiais compartilhados; não há alegação de que sejam digitalizações ou modelos de carros de fabricantes reais.
