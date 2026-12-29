@@ -637,6 +637,7 @@ try {
       if (document.querySelector('.game-panel.open')) gameInterface.close();
       return;
     }
+    if (!started || !pointerLocked || document.querySelector('.game-panel.open')) return;
     const bindings = gameInterface.getBindings();
     if (Object.values(bindings).includes(event.code)) {
       keys.add(event.code);
@@ -674,7 +675,7 @@ try {
     seaGeometry.computeVertexNormals();
     shoreFoam.position.x = Math.sin(waveTime * 0.42) * 0.28;
 
-    if (started && !document.querySelector('.game-panel.open')) {
+    if (started && pointerLocked && !document.querySelector('.game-panel.open')) {
       const bindings = gameInterface.getBindings();
       const forward = (keys.has(bindings.forward) ? 1 : 0) - (keys.has(bindings.backward) ? 1 : 0);
       const sideways = (keys.has(bindings.right) ? 1 : 0) - (keys.has(bindings.left) ? 1 : 0);
