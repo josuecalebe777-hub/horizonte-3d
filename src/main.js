@@ -175,6 +175,8 @@ try {
     color: 0x31505b, metalness: 0.18, roughness: 0.24, clearcoat: 0.35
   });
   const colliders = [];
+  const windowInstances = [];
+  const windowGeometry = new THREE.BoxGeometry(2.0, 1.05, 0.08);
   function addBuilding(x, z, width, depth, height, variant = 0, includeCollider = true) {
     const base = terrainHeight(x, z);
     const material = buildingMaterials[Math.abs(variant) % buildingMaterials.length];
@@ -195,12 +197,10 @@ try {
     const floors = Math.max(1, Math.floor(height / 3.2));
     for (let floor = 0; floor < floors; floor++) {
       for (const side of [-1, 1]) {
-        const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(width * 0.2, 1.05, 0.06), windowMaterial);
-        windowMesh.position.set(x + side * width * 0.27, base + 1.8 + floor * 3.1, z + depth / 2 + 0.04);
-        scene.add(windowMesh);
-        const rearWindow = windowMesh.clone();
-        rearWindow.position.z = z - depth / 2 - 0.04;
-        scene.add(rearWindow);
+        const windowX = x + side * width * 0.27;
+        const windowY = base + 1.8 + floor * 3.1;
+        windowInstances.push({ x: windowX, y: windowY, z: z + depth / 2 + 0.05, ry: 0 });
+        windowInstances.push({ x: windowX, y: windowY, z: z - depth / 2 - 0.05, ry: Math.PI });
       }
     }
     if (includeCollider) colliders.push({ x, z, halfX: width / 2, halfZ: depth / 2 });
@@ -225,6 +225,25 @@ try {
         addBuilding(blockX + ox, blockZ + oz, w, d, h, bx + bz + k);
       }
     }
+  }
+
+
+  // Repeated facade windows are drawn in one instanced batch instead of thousands of meshes.
+  if (windowInstances.length) {
+    const windowBatch = new THREE.InstancedMesh(windowGeometry, windowMaterial, windowInstances.length);
+    const windowTransform = new THREE.Object3D();
+    windowInstances.forEach((item, index) => {
+      windowTransform.position.set(item.x, item.y, item.z);
+      windowTransform.rotation.set(0, item.ry, 0);
+      windowTransform.updateMatrix();
+      windowBatch.setMatrixAt(index, windowTransform.matrix);
+    });
+    windowBatch.count = windowInstances.length;
+    windowBatch.instanceMatrix.needsUpdate = true;
+    windowBatch.computeBoundingSphere();
+    windowBatch.castShadow = false;
+    windowBatch.receiveShadow = false;
+    scene.add(windowBatch);
   }
 
   // Shopping Central: exterior three-floor massing, glazed bands and parking study.
