@@ -58,7 +58,7 @@ export function createInterface({ renderer, player, onQualityChange = () => {}, 
   let mapCenterZ = 0;
 
   try {
-    const saved = JSON.parse(localStorage.getItem('horizonte-input-settings-v1') || 'null');
+    const saved = JSON.parse(localStorage.getItem('horizonte-input-settings-v2') || 'null');
     if (saved && typeof saved === 'object') {
       if (saved.bindings && typeof saved.bindings === 'object') {
         for (const action of Object.keys(DEFAULT_BINDINGS)) {
