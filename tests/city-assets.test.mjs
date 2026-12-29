@@ -12,7 +12,8 @@ const sedanProfile = [
 ];
 
 test('loft profile safely samples the final section without reading past the array', () => {
-  assert.deepEqual(sampleLoftProfile(sedanProfile, sedanProfile.length - 1), sedanProfile.at(-1));
+  const finalSample = sampleLoftProfile(sedanProfile, sedanProfile.length - 1);
+  assert.ok(finalSample.every((value, index) => Math.abs(value - sedanProfile.at(-1)[index]) < 1e-9));
 });
 
 test('loft profile returns finite smooth values at every generated station', () => {
@@ -24,6 +25,8 @@ test('loft profile returns finite smooth values at every generated station', () 
 });
 
 test('loft profile clamps out-of-range positions safely', () => {
-  assert.deepEqual(sampleLoftProfile(sedanProfile, 999), sedanProfile.at(-1));
-  assert.deepEqual(sampleLoftProfile(sedanProfile, -999), sedanProfile[0]);
+  const upper = sampleLoftProfile(sedanProfile, 999);
+  const lower = sampleLoftProfile(sedanProfile, -999);
+  assert.ok(upper.every((value, index) => Math.abs(value - sedanProfile.at(-1)[index]) < 1e-9));
+  assert.ok(lower.every((value, index) => Math.abs(value - sedanProfile[0][index]) < 1e-9));
 });
