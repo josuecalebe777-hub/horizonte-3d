@@ -589,8 +589,8 @@ try {
 
   const keys = new Set();
   let yaw = 0, pitch = 0.10, started = false, pointerLocked = false, walkTime = 0;
-  let cameraDistance = 8.4;
-  const baseMouseSensitivity = 0.00125;
+  let cameraDistance = 6.2;
+  const baseMouseSensitivity = 0.0009;
   const target = new THREE.Vector3(), desiredCamera = new THREE.Vector3();
   const cameraRaycaster = new THREE.Raycaster();
   const cameraDirection = new THREE.Vector3();
@@ -617,7 +617,7 @@ try {
   });
   canvas.addEventListener('wheel', event => {
     if (!started || document.querySelector('.game-panel.open')) return;
-    cameraDistance = THREE.MathUtils.clamp(cameraDistance + Math.sign(event.deltaY) * 0.55, 4.2, 13.5);
+    cameraDistance = THREE.MathUtils.clamp(cameraDistance + Math.sign(event.deltaY) * 0.45, 3.6, 10.5);
     event.preventDefault();
   }, { passive: false });
   document.addEventListener('mousemove', event => {
@@ -719,7 +719,7 @@ try {
       desiredCamera.copy(target).addScaledVector(cameraDirection, safeDistance);
     }
 
-    camera.position.lerp(desiredCamera, 1 - Math.exp(-13 * dt));
+    camera.position.lerp(desiredCamera, 1 - Math.exp(-15 * dt));
     camera.lookAt(target);
     gameInterface.update();
     if (activeGraphicsQuality === 'high') composer.render();
