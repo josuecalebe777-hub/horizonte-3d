@@ -36,11 +36,33 @@
       <div class="map-legend"><span><i class="player-key"></i>Você</span><span><i class="mall-key"></i>Shopping</span><span><i class="stadium-key"></i>Arena</span></div>
       <p class="panel-note">Mapa esquemático da área inicial; será expandido conforme os bairros forem construídos.</p>
     </section>
-    <section class="game-panel" id="settings-panel" aria-label="Configurações gráficas">
-      <div class="panel-heading"><div><small>DESEMPENHO</small><h2>Configurações</h2></div><button class="panel-close" data-close-panel aria-label="Fechar">×</button></div>
-      <label for="quality">Qualidade gráfica</label>
-      <select id="quality"><option value="low">Desempenho</option><option value="medium" selected>Equilibrado</option><option value="high">Qualidade</option></select>
-      <p class="panel-note" id="quality-note">Equilíbrio recomendado para começar.</p>
+    <section class="game-panel" id="settings-panel" aria-label="Configurações gráficas e de câmera">
+      <div class="panel-heading"><div><small>JOGO</small><h2>Configurações</h2></div><button class="panel-close" data-close-panel aria-label="Fechar">×</button></div>
+      <div class="settings-section">
+        <h3>Gráficos</h3>
+        <label for="quality">Qualidade gráfica</label>
+        <select id="quality"><option value="low">Desempenho</option><option value="medium" selected>Equilibrado</option><option value="high">Qualidade</option></select>
+        <p class="panel-note" id="quality-note">Equilíbrio recomendado para começar.</p>
+      </div>
+      <div class="settings-section">
+        <h3>Câmera e mouse</h3>
+        <label for="mouse-sensitivity" class="range-label">Sensibilidade <strong id="mouse-sensitivity-value">1,0×</strong></label>
+        <input id="mouse-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1">
+        <label class="check-setting"><input id="invert-mouse-y" type="checkbox"> Inverter movimento vertical do mouse</label>
+        <p class="panel-note">Ajuste a sensibilidade enquanto o cursor estiver livre (ESC).</p>
+      </div>
+      <div class="settings-section">
+        <h3>Mapeamento das teclas</h3>
+        <div class="binding-grid">
+          <span>Avançar</span><button class="binding-button" data-bind-key="forward">W</button>
+          <span>Recuar</span><button class="binding-button" data-bind-key="backward">S</button>
+          <span>Esquerda</span><button class="binding-button" data-bind-key="left">A</button>
+          <span>Direita</span><button class="binding-button" data-bind-key="right">D</button>
+          <span>Correr</span><button class="binding-button" data-bind-key="sprint">SHIFT ESQ.</button>
+        </div>
+        <button class="reset-bindings" id="reset-bindings">RESTAURAR TECLAS PADRÃO</button>
+        <p class="panel-note" id="binding-status" aria-live="polite">Clique em uma tecla e pressione a nova tecla desejada.</p>
+      </div>
     </section>
     <section class="game-panel" id="help-panel" aria-label="Ajuda e controles">
       <div class="panel-heading"><div><small>JOGABILIDADE</small><h2>Controles</h2></div><button class="panel-close" data-close-panel aria-label="Fechar">×</button></div>
@@ -48,7 +70,7 @@
       <p class="panel-note">Veículos, interação e remapeamento de teclas serão adicionados em etapas futuras.</p>
     </section>
     <div class="crosshair" id="crosshair"></div>
-    <div class="controls" id="controls"><b>WASD</b> MOVER <i></i> <b>MOUSE</b> CÂMERA <i></i> <b>ESC</b> LIBERAR CURSOR</div>
+    <div class="controls" id="controls"><b>TECLAS</b> MOVER <i></i> <b>MOUSE</b> CÂMERA <i></i> <b>SCROLL</b> ZOOM <i></i> <b>ESC</b> CURSOR LIVRE · CLIQUE NO MUNDO PARA VOLTAR</div>
     <div class="loading" id="loading"><div class="spinner"></div><span>PREPARANDO O MUNDO 3D</span></div>
     <div class="error" id="error" hidden></div>
   </main>
