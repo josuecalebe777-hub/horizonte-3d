@@ -579,6 +579,7 @@ try {
   canvas.addEventListener('click', requestMouseLock);
   document.addEventListener('pointerlockchange', () => {
     pointerLocked = document.pointerLockElement === canvas;
+    if (!pointerLocked) keys.clear();
     if (started) {
       controlsHint.classList.toggle('visible', !pointerLocked);
       crosshair.classList.toggle('visible', pointerLocked);
