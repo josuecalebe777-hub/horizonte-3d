@@ -22,7 +22,50 @@ try {
   renderer.toneMappingExposure = 1.08;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xa4bec5);
+
+  // Procedural equirectangular sky: used as both the visible backdrop and a
+  // lightweight environment source for the PBR materials.
+  function createSkyEnvironment() {
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 1024;
+    skyCanvas.height = 512;
+    const ctx = skyCanvas.getContext('2d');
+    const gradient = ctx.createLinearGradient(0, 0, 0, skyCanvas.height);
+    gradient.addColorStop(0.0, '#4779a1');
+    gradient.addColorStop(0.38, '#8eb6c7');
+    gradient.addColorStop(0.58, '#d7c8ad');
+    gradient.addColorStop(0.72, '#aebbb0');
+    gradient.addColorStop(1.0, '#344b50');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, skyCanvas.width, skyCanvas.height);
+
+    const sunGlow = ctx.createRadialGradient(730, 150, 3, 730, 150, 115);
+    sunGlow.addColorStop(0, 'rgba(255, 232, 194, 0.62)');
+    sunGlow.addColorStop(0.18, 'rgba(255, 220, 178, 0.22)');
+    sunGlow.addColorStop(1, 'rgba(255, 220, 178, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(600, 25, 260, 260);
+
+    // Subtle high-altitude haze bands avoid a completely flat sky.
+    for (let i = 0; i < 7; i++) {
+      const y = 95 + i * 27;
+      const haze = ctx.createLinearGradient(0, y, 0, y + 20);
+      haze.addColorStop(0, 'rgba(255,255,255,0)');
+      haze.addColorStop(0.5, 'rgba(238,240,229,0.055)');
+      haze.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, y, skyCanvas.width, 20);
+    }
+
+    const texture = new THREE.CanvasTexture(skyCanvas);
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    return texture;
+  }
+  const skyEnvironment = createSkyEnvironment();
+  scene.background = skyEnvironment;
+  scene.environment = skyEnvironment;
   scene.fog = new THREE.FogExp2(0xa4bec5, 0.0021);
 
   const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 700);
