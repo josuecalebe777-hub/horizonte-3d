@@ -9,7 +9,7 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 | Mundo 3D em perspectiva e terreno procedural | Implementados |
 | Avenidas, ruas secundárias, calçadas e quadras | Implementadas como primeira malha urbana; ainda exigem ajustes de desenho e acessos |
 | Superquadra do Shopping Central/estacionamento e superquadra do parque | Reservas espaciais implementadas |
-| Edifícios distribuídos por padrões de lotes | Implementados como volumes provisórios; faltam fachadas arquitetônicas finais |
+| Edifícios distribuídos por padrões de lotes | Volumes provisórios com molduras de janelas e faixas de pavimento instanciadas; ainda faltam fachadas arquitetônicas finais e modelos próprios |
 | Postes e luminárias instanciados | Implementados; cabeças com material emissivo |
 | Árvores e janelas repetidas por instancing | Implementados |
 | Materiais procedurais de cor, normal e roughness | Implementados para terreno, ruas, calçadas, fachadas, telhados e areia |
@@ -26,7 +26,8 @@ Este documento separa os recursos que existem no código dos que ainda precisam 
 ## Fases de desenvolvimento
 
 ### 1. Controles e navegação
-- Testar rotação eixos X/Y do mouse, sensibilidade, inversão vertical e colisão da câmera em uso real.
+- Rotação do mouse separada do cálculo de movimento e recebida por Pointer Events; ainda precisa de teste real durante caminhada.
+- Testar rotação nos eixos X/Y do mouse, sensibilidade, inversão vertical e colisão da câmera em uso real.
 - Validar teclas customizadas, abertura/fechamento dos painéis, pointer lock e foco da janela.
 - Alinhar minimapa e mundo 3D em todos os limites da cidade; adicionar destinos e zonas conforme forem construídos.
 
