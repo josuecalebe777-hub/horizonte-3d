@@ -261,7 +261,7 @@ try {
     return body;
   }
 
-  // First urban district: procedural block placement and mixed building heights.
+  // A repeatable lot grammar keeps each building inside its own block parcel.
   for (let bx = -4; bx <= 4; bx++) {
     for (let bz = -4; bz <= 4; bz++) {
       const blockX = bx * 34, blockZ = bz * 34;
@@ -269,15 +269,28 @@ try {
                               blockZ > mallDistrict.minZ && blockZ < mallDistrict.maxZ;
       const centralCivicCore = Math.abs(bx) < 2 && Math.abs(bz) < 2;
       if (reservedForMall || centralCivicCore) continue;
-      const count = 1 + Math.floor(hash(bx + 30, bz + 30) * 3);
-      for (let k = 0; k < count; k++) {
-        const ox = (hash(bx * 7 + k, bz * 3 + k) - 0.5) * 17;
-        const oz = (hash(bx * 5 + k + 2, bz * 9 + k) - 0.5) * 17;
-        const w = 8 + hash(bx + k + 3, bz) * 6;
-        const d = 8 + hash(bz + k, bx) * 6;
-        const h = 8 + hash(bx + k, bz - k) * 27;
-        addBuilding(blockX + ox, blockZ + oz, w, d, h, bx + bz + k);
-      }
+
+      const pattern = Math.floor(hash(bx + 30, bz + 30) * 3);
+      const lots = pattern === 0
+        ? [{ x: 0, z: 0, width: 13.5, depth: 14.5 }]
+        : pattern === 1
+          ? [{ x: -7.2, z: 0, width: 8.4, depth: 11.5 }, { x: 7.2, z: 0, width: 8.4, depth: 11.5 }]
+          : [
+              { x: -9.0, z: 0, width: 7.2, depth: 10.2 },
+              { x: 0, z: 0, width: 7.2, depth: 10.2 },
+              { x: 9.0, z: 0, width: 7.2, depth: 10.2 }
+            ];
+
+      lots.forEach((lot, index) => {
+        const variation = hash(bx * 11 + index, bz * 7 - index);
+        const height = pattern === 0
+          ? 18 + variation * 20
+          : pattern === 1
+            ? 10 + variation * 16
+            : 7 + variation * 9;
+        const slightSetback = (hash(bx + index * 3, bz - 9) - 0.5) * 1.2;
+        addBuilding(blockX + lot.x + slightSetback, blockZ + lot.z, lot.width, lot.depth, height, bx + bz + index);
+      });
     }
   }
 
