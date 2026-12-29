@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createInterface } from './interface.js';
-import { makeSurfaceMaterial, tileMaterial } from './materials.js';
+import { makeSurfaceMaterial, makeAsphaltMaterial, tileMaterial } from './materials.js';
 import { calculateMovementVector, moveWithAxisSliding, facingYawForMovement } from './movement.mjs';
 import { createPlayerCharacter } from './character.mjs';
 import { stepJump } from './jump.mjs';
@@ -12,6 +12,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createArchitecturalBuilding, createVehicle } from './city-assets.mjs';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 const canvas = document.querySelector('#world');
 const loading = document.querySelector('#loading');
@@ -114,15 +116,40 @@ try {
   gtaoPass.updateGtaoMaterial({ radius: 0.32, distanceExponent: 1.2, thickness: 0.08, scale: 1.0, samples: 8 });
   gtaoPass.blendIntensity = 0.9;
   composer.addPass(gtaoPass);
+  const directionalBlurPass = new ShaderPass({
+    uniforms: {
+      tDiffuse: { value: null },
+      uDirection: { value: new THREE.Vector2(0, 1) },
+      uStrength: { value: 0 }
+    },
+    vertexShader: `varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform sampler2D tDiffuse;
+      uniform vec2 uDirection;
+      uniform float uStrength;
+      varying vec2 vUv;
+      void main() {
+        vec4 sum = vec4(0.0);
+        for (int i = 0; i < 7; i++) {
+          float t = (float(i) / 6.0 - 0.5);
+          vec2 sampleUv = clamp(vUv + uDirection * uStrength * t, vec2(0.001), vec2(0.999));
+          sum += texture2D(tDiffuse, sampleUv);
+        }
+        gl_FragColor = sum / 7.0;
+      }`
+  });
+  composer.addPass(directionalBlurPass);
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(innerWidth, innerHeight),
     0.28,
     0.38,
     0.82
   );
+  bloomPass.strength = 0.12;
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
   let activeGraphicsQuality = 'medium';
+  gtaoPass.blendIntensity = 0.42;
   
   scene.add(new THREE.HemisphereLight(0xdceeff, 0x59634f, 1.55));
   const sun = new THREE.DirectionalLight(0xffe4c5, 2.35);
@@ -179,9 +206,8 @@ try {
   terrain.receiveShadow = true;
   scene.add(terrain);
 
-  const roadMaterial = makeSurfaceMaterial(THREE, {
-    baseColor: 0x30383d, seed: 12, scale: 13, roughness: 0.96,
-    normalStrength: 1.8, colorVariation: 0.18
+  const roadMaterial = makeAsphaltMaterial(THREE, {
+    seed: 12, wetness: 0.28, repeat: [1, 1]
   });
   const sidewalkMaterial = makeSurfaceMaterial(THREE, {
     baseColor: 0xa7a69e, seed: 27, scale: 10, roughness: 0.94,
@@ -266,6 +292,23 @@ try {
     addVerticalStreet(line);
     addHorizontalStreet(line);
   }
+
+  // A single deliberately small planar reflector demonstrates the wet-road response
+  // without turning the whole city into an expensive mirror.
+  const roadPuddle = new Reflector(new THREE.CircleGeometry(1, 40), {
+    clipBias: 0.002,
+    textureWidth: 256,
+    textureHeight: 256,
+    color: 0x87989b
+  });
+  roadPuddle.rotation.x = -Math.PI / 2;
+  roadPuddle.scale.set(1.22, 2.55, 1);
+  roadPuddle.position.set(3.3, 0.166, -8.4);
+  roadPuddle.renderOrder = 2;
+  if (roadPuddle.material?.uniforms?.color?.value) {
+    roadPuddle.material.uniforms.color.value.set(0x7a9298);
+  }
+  scene.add(roadPuddle);
 
   // Fully shaped streetlights: tapered steel pole, curved outreach arm, luminaire shell and diffuser.
   const lampPoleGeometry = new THREE.CylinderGeometry(0.075, 0.13, 4.8, 12);
@@ -546,7 +589,80 @@ try {
     traffic.vehicle = createVehicle(THREE, { color: traffic.color, style: traffic.style });
     traffic.vehicle.group.position.set(traffic.x, terrainHeight(traffic.x, traffic.z) + 0.08, traffic.z);
     traffic.vehicle.group.rotation.y = traffic.direction > 0 ? Math.PI : 0;
+    traffic.sprayTimer = 0;
+    traffic.suspensionPhase = traffic.x * 0.17 + traffic.z * 0.013;
     scene.add(traffic.vehicle.group);
+  }
+
+  // Reusable wheel-spray particle pool: particles are emitted only as traffic crosses
+  // the wet strip, with per-particle velocity, gravity, size and lifetime.
+  const sprayCount = 180;
+  const sprayPositions = new Float32Array(sprayCount * 3);
+  const spraySizes = new Float32Array(sprayCount);
+  const sprayAlphas = new Float32Array(sprayCount);
+  const sprayParticles = Array.from({ length: sprayCount }, () => ({
+    age: 99, life: 0, vx: 0, vy: 0, vz: 0
+  }));
+  const sprayGeometry = new THREE.BufferGeometry();
+  sprayGeometry.setAttribute('position', new THREE.BufferAttribute(sprayPositions, 3));
+  sprayGeometry.setAttribute('aSize', new THREE.BufferAttribute(spraySizes, 1));
+  sprayGeometry.setAttribute('aAlpha', new THREE.BufferAttribute(sprayAlphas, 1));
+  const sprayMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float aSize; attribute float aAlpha; varying float vAlpha;
+      void main() {
+        vAlpha = aAlpha;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * (260.0 / max(1.0, -mvPosition.z));
+        gl_Position = projectionMatrix * mvPosition;
+      }`,
+    fragmentShader: `varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        float soft = 1.0 - smoothstep(0.12, 0.5, d);
+        gl_FragColor = vec4(0.72, 0.87, 0.91, vAlpha * soft);
+      }`
+  });
+  const wheelSpray = new THREE.Points(sprayGeometry, sprayMaterial);
+  wheelSpray.frustumCulled = false;
+  scene.add(wheelSpray);
+  let sprayCursor = 0;
+  function emitWheelSpray(x, z, direction) {
+    for (const side of [-1, 1]) {
+      const index = sprayCursor++ % sprayCount;
+      const particle = sprayParticles[index];
+      const offset = index * 3;
+      sprayPositions[offset] = x + side * 0.79;
+      sprayPositions[offset + 1] = 0.20 + Math.random() * 0.12;
+      sprayPositions[offset + 2] = z - direction * (1.25 + Math.random() * 0.25);
+      particle.age = 0;
+      particle.life = 0.34 + Math.random() * 0.34;
+      particle.vx = side * (0.35 + Math.random() * 0.95);
+      particle.vy = 0.85 + Math.random() * 1.45;
+      particle.vz = -direction * (0.65 + Math.random() * 1.1);
+      spraySizes[index] = 0.06 + Math.random() * 0.11;
+      sprayAlphas[index] = 0.78;
+    }
+  }
+  function updateWheelSpray(dt) {
+    for (let i = 0; i < sprayCount; i++) {
+      const particle = sprayParticles[i];
+      if (particle.age > particle.life) continue;
+      particle.age += dt;
+      const offset = i * 3;
+      sprayPositions[offset] += particle.vx * dt;
+      sprayPositions[offset + 1] += particle.vy * dt;
+      sprayPositions[offset + 2] += particle.vz * dt;
+      particle.vy -= 4.3 * dt;
+      const fade = Math.max(0, 1 - particle.age / particle.life);
+      sprayAlphas[i] = fade * 0.72;
+      spraySizes[i] *= 1 + dt * 0.35;
+    }
+    sprayGeometry.attributes.position.needsUpdate = true;
+    sprayGeometry.attributes.aAlpha.needsUpdate = true;
+    sprayGeometry.attributes.aSize.needsUpdate = true;
   }
 
   // Shopping Central: exterior three-floor massing, glazed bands and parking study.
@@ -653,6 +769,79 @@ try {
   crowns.castShadow = true;
   scene.add(trunks, crowns);
 
+  // Instanced tropical street trees fill the sidewalks around the first avenues.
+  // The canopy is split into overlapping leaf masses to avoid the single-sphere look.
+  const streetTreeSpots = [];
+  for (const line of gridLines) {
+    const verticalSegments = getVerticalStreetSegments(line);
+    const horizontalSegments = getHorizontalStreetSegments(line);
+    if (Math.abs(line) <= 119) {
+      for (const segment of verticalSegments) {
+        for (let z = segment.start + 38; z < segment.end - 12; z += 56) {
+          for (const side of [-1, 1]) {
+            const x = line + side * 5.1;
+            if (Math.hypot(x, z) > 145) continue;
+            if (lampPositions.some(lamp => Math.abs(lamp.x - x) < 0.8 && Math.abs(lamp.z - z) < 4.0)) continue;
+            streetTreeSpots.push({ x, z, scale: 0.78 + hash(line + side, z) * 0.48, seed: streetTreeSpots.length });
+          }
+        }
+      }
+      for (const segment of horizontalSegments) {
+        for (let x = segment.start + 38; x < segment.end - 12; x += 56) {
+          for (const side of [-1, 1]) {
+            const z = line + side * 5.1;
+            if (Math.hypot(x, z) > 145) continue;
+            if (lampPositions.some(lamp => Math.abs(lamp.z - z) < 0.8 && Math.abs(lamp.x - x) < 4.0)) continue;
+            streetTreeSpots.push({ x, z, scale: 0.78 + hash(x, line + side) * 0.48, seed: streetTreeSpots.length });
+          }
+        }
+      }
+    }
+  }
+  const streetTrunkGeometry = new THREE.CylinderGeometry(0.12, 0.19, 2.8, 9);
+  const leafGeometryA = new THREE.SphereGeometry(1.0, 12, 9);
+  const leafGeometryB = new THREE.SphereGeometry(0.82, 10, 8);
+  const leafGeometryC = new THREE.SphereGeometry(0.68, 10, 8);
+  const streetTrunkMaterial = new THREE.MeshStandardMaterial({ color: 0x72513b, roughness: 0.94 });
+  const streetLeafMaterial = new THREE.MeshStandardMaterial({ color: 0x47724b, roughness: 0.96 });
+  const streetTrunks = new THREE.InstancedMesh(streetTrunkGeometry, streetTrunkMaterial, streetTreeSpots.length);
+  const streetLeavesA = new THREE.InstancedMesh(leafGeometryA, streetLeafMaterial, streetTreeSpots.length);
+  const streetLeavesB = new THREE.InstancedMesh(leafGeometryB, streetLeafMaterial, streetTreeSpots.length);
+  const streetLeavesC = new THREE.InstancedMesh(leafGeometryC, streetLeafMaterial, streetTreeSpots.length);
+  const foliageDummy = new THREE.Object3D();
+  streetTreeSpots.forEach((tree, index) => {
+    const ground = terrainHeight(tree.x, tree.z);
+    const scale = tree.scale;
+    foliageDummy.position.set(tree.x, ground + 1.38 * scale, tree.z);
+    foliageDummy.scale.set(scale, scale, scale);
+    foliageDummy.updateMatrix();
+    streetTrunks.setMatrixAt(index, foliageDummy.matrix);
+    foliageDummy.position.set(tree.x, ground + 3.12 * scale, tree.z);
+    foliageDummy.scale.set(1.15 * scale, 1.05 * scale, 1.10 * scale);
+    foliageDummy.updateMatrix();
+    streetLeavesA.setMatrixAt(index, foliageDummy.matrix);
+    foliageDummy.position.set(tree.x - 0.62 * scale, ground + 2.85 * scale, tree.z + 0.20 * scale);
+    foliageDummy.scale.set(0.78 * scale, 0.80 * scale, 0.82 * scale);
+    foliageDummy.updateMatrix();
+    streetLeavesB.setMatrixAt(index, foliageDummy.matrix);
+    foliageDummy.position.set(tree.x + 0.58 * scale, ground + 2.92 * scale, tree.z - 0.20 * scale);
+    foliageDummy.scale.set(0.72 * scale, 0.74 * scale, 0.76 * scale);
+    foliageDummy.updateMatrix();
+    streetLeavesC.setMatrixAt(index, foliageDummy.matrix);
+    const leafColor = new THREE.Color().setHSL(0.27 + hash(tree.seed, 4) * 0.055, 0.30 + hash(tree.seed, 7) * 0.18, 0.26 + hash(tree.seed, 9) * 0.13);
+    streetLeavesA.setColorAt(index, leafColor);
+    streetLeavesB.setColorAt(index, leafColor.clone().multiplyScalar(0.88));
+    streetLeavesC.setColorAt(index, leafColor.clone().multiplyScalar(1.08));
+    colliders.push({ x: tree.x, z: tree.z, halfX: 0.34, halfZ: 0.34 });
+  });
+  for (const batch of [streetTrunks, streetLeavesA, streetLeavesB, streetLeavesC]) {
+    batch.instanceMatrix.needsUpdate = true;
+    if (batch.instanceColor) batch.instanceColor.needsUpdate = true;
+    batch.castShadow = batch !== streetLeavesB && batch !== streetLeavesC;
+    batch.receiveShadow = true;
+  }
+  if (streetTreeSpots.length) scene.add(streetTrunks, streetLeavesA, streetLeavesB, streetLeavesC);
+
   // Coastal materials and a subdivided water surface with gentle, animated wind waves.
   const sandMaterial = makeSurfaceMaterial(THREE, {
     baseColor: 0xd7c29a, seed: 91, scale: 8, roughness: 0.98,
@@ -673,6 +862,39 @@ try {
     clearcoat: 0.92, clearcoatRoughness: 0.16,
     envMapIntensity: 0.8
   });
+  seaMaterial.onBeforeCompile = shader => {
+    shader.uniforms.uOceanTime = { value: 0 };
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\\nvarying vec3 vOceanWorldPosition;'
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\\nvOceanWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <common>',
+      '#include <common>\\nvarying vec3 vOceanWorldPosition;\\nuniform float uOceanTime;'
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <tonemapping_fragment>',
+      `float oceanFacing = max(dot(normalize(normal), normalize(vViewPosition)), 0.0);
+       float oceanFresnel = pow(1.0 - oceanFacing, 3.0);
+       float ripple = sin(vOceanWorldPosition.x * 0.11 + uOceanTime * 1.7) *
+                      sin(vOceanWorldPosition.z * 0.19 - uOceanTime * 1.25);
+       float crest = smoothstep(0.58, 0.92, ripple);
+       float shoreWave = abs(vOceanWorldPosition.z + 200.0 +
+                          sin(vOceanWorldPosition.x * 0.055 + uOceanTime * 0.8) * 0.72);
+       float shoreFoam = 1.0 - smoothstep(0.18, 2.0, shoreWave);
+       float sunGlitter = pow(max(0.0, ripple * 0.5 + 0.5), 12.0);
+       gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.23, 0.46, 0.53), oceanFresnel * 0.28);
+       gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.70, 0.84, 0.80), shoreFoam * 0.62);
+       gl_FragColor.rgb += vec3(0.17, 0.22, 0.20) * (crest * 0.11 + sunGlitter * 0.075);
+       #include <tonemapping_fragment>`
+    );
+    seaMaterial.userData.oceanUniforms = shader.uniforms;
+  };
+  seaMaterial.customProgramCacheKey = () => 'horizonte-ocean-fresnel-foam-v1';
   const sea = new THREE.Mesh(seaGeometry, seaMaterial);
   sea.position.set(0, -1.1, -250);
   sea.receiveShadow = true;
@@ -715,9 +937,10 @@ try {
       activeGraphicsQuality = quality;
       composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(innerWidth, innerHeight);
-      bloomPass.strength = quality === 'high' ? 0.32 : 0;
+      bloomPass.strength = quality === 'high' ? 0.32 : quality === 'medium' ? 0.12 : 0;
       bloomPass.radius = quality === 'high' ? 0.42 : 0.25;
-      gtaoPass.blendIntensity = quality === 'high' ? 0.9 : 0;
+      gtaoPass.blendIntensity = quality === 'high' ? 0.86 : quality === 'medium' ? 0.42 : 0;
+      directionalBlurPass.uniforms.uStrength.value = 0;
     }
   });
 
@@ -829,13 +1052,31 @@ try {
     seaPositions.needsUpdate = true;
     seaGeometry.computeVertexNormals();
     shoreFoam.position.x = Math.sin(waveTime * 0.42) * 0.28;
+    if (seaMaterial.userData.oceanUniforms?.uOceanTime) {
+      seaMaterial.userData.oceanUniforms.uOceanTime.value = waveTime;
+    }
 
     for (const traffic of trafficVehicles) {
       traffic.z += traffic.speed * traffic.direction * dt;
       if (traffic.z > 215) traffic.z = -215;
       if (traffic.z < -215) traffic.z = 215;
-      traffic.vehicle.group.position.set(traffic.x, terrainHeight(traffic.x, traffic.z) + 0.08, traffic.z);
+      const suspension = Math.sin(now * 0.006 + traffic.suspensionPhase) * 0.009;
+      const targetY = terrainHeight(traffic.x, traffic.z) + 0.08 + suspension;
+      traffic.vehicle.group.position.y = THREE.MathUtils.damp(traffic.vehicle.group.position.y, targetY, 13, dt);
+      traffic.vehicle.group.position.x = THREE.MathUtils.damp(traffic.vehicle.group.position.x, traffic.x, 13, dt);
+      const targetYaw = traffic.direction > 0 ? Math.PI : 0;
+      traffic.vehicle.group.rotation.y = THREE.MathUtils.damp(traffic.vehicle.group.rotation.y, targetYaw, 10, dt);
+      traffic.vehicle.group.rotation.z = Math.sin(now * 0.003 + traffic.suspensionPhase) * 0.0025;
+      for (const wheel of traffic.vehicle.wheels) {
+        wheel.rotation.x += dt * traffic.speed / 0.45 * (traffic.direction > 0 ? -1 : 1);
+      }
+      traffic.sprayTimer -= dt;
+      if (Math.abs(traffic.z + 8.4) < 3.9 && traffic.sprayTimer <= 0) {
+        emitWheelSpray(traffic.x, traffic.z, traffic.direction);
+        traffic.sprayTimer = 0.045;
+      }
     }
+    updateWheelSpray(dt);
 
     let moving = false;
     let sprinting = false;
@@ -919,8 +1160,32 @@ try {
     camera.position.lerp(desiredCamera, 1 - Math.exp(-15 * dt));
     camera.lookAt(target);
     gameInterface.update();
-    if (activeGraphicsQuality === 'high') composer.render();
-    else renderer.render(scene, camera);
+    // AO and a restrained emissive bloom are part of the balanced preset too.
+    // Directional screen blur is reserved for the quality preset and only when a car is close.
+    camera.updateMatrixWorld();
+    let nearestTraffic = null;
+    let nearestTrafficDistance = Infinity;
+    for (const traffic of trafficVehicles) {
+      const distance = player.position.distanceTo(traffic.vehicle.group.position);
+      const screenPosition = traffic.vehicle.group.position.clone().project(camera);
+      const visible = screenPosition.z > -1 && screenPosition.z < 1 &&
+        Math.abs(screenPosition.x) < 1.15 && Math.abs(screenPosition.y) < 1.15;
+      if (visible && distance < nearestTrafficDistance) {
+        nearestTraffic = traffic;
+        nearestTrafficDistance = distance;
+      }
+    }
+    if (nearestTraffic && activeGraphicsQuality === 'high') {
+      const viewVelocity = new THREE.Vector3(0, 0, nearestTraffic.direction)
+        .transformDirection(camera.matrixWorldInverse);
+      const length = Math.hypot(viewVelocity.x, viewVelocity.y) || 1;
+      directionalBlurPass.uniforms.uDirection.value.set(viewVelocity.x / length, -viewVelocity.y / length);
+      directionalBlurPass.uniforms.uStrength.value = THREE.MathUtils.clamp(nearestTraffic.speed * 0.00028, 0.0004, 0.0024);
+    } else {
+      directionalBlurPass.uniforms.uStrength.value = 0;
+    }
+    if (activeGraphicsQuality === 'low') renderer.render(scene, camera);
+    else composer.render();
   }
   requestAnimationFrame(animate);
 
