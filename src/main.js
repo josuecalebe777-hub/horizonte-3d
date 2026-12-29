@@ -1,0 +1,362 @@
+import * as THREE from 'three';
+
+const canvas = document.querySelector('#world');
+const loading = document.querySelector('#loading');
+const errorBox = document.querySelector('#error');
+const status = document.querySelector('#status');
+const welcome = document.querySelector('#welcome');
+const startButton = document.querySelector('#start');
+const controlsHint = document.querySelector('#controls');
+const crosshair = document.querySelector('#crosshair');
+
+try {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xa4bec5);
+  scene.fog = new THREE.FogExp2(0xa4bec5, 0.0021);
+
+  const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 700);
+  scene.add(new THREE.HemisphereLight(0xdceeff, 0x59634f, 1.55));
+  const sun = new THREE.DirectionalLight(0xffe4c5, 2.35);
+  sun.position.set(-90, 130, 70);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -145, right: 145, top: 145, bottom: -145, near: 1, far: 320 });
+  sun.shadow.normalBias = 0.035;
+  scene.add(sun);
+
+  function hash(x, z) {
+    const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+  function valueNoise(x, z) {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    const fx = x - ix, fz = z - iz;
+    const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+    const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1);
+    return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a, b, u), THREE.MathUtils.lerp(c, d, u), v);
+  }
+  function terrainHeight(x, z) {
+    const relief = (valueNoise(x * 0.025, z * 0.025) - 0.5) * 4.0 +
+                   (valueNoise(x * 0.085, z * 0.085) - 0.5) * 1.0;
+    const roadMask = Math.min(Math.abs(x), Math.abs(z));
+    const flatten = THREE.MathUtils.smoothstep(roadMask, 5, 22);
+    return relief * flatten;
+  }
+
+  const terrainGeometry = new THREE.PlaneGeometry(460, 460, 150, 150);
+  terrainGeometry.rotateX(-Math.PI / 2);
+  const terrainPositions = terrainGeometry.attributes.position;
+  for (let i = 0; i < terrainPositions.count; i++) {
+    const x = terrainPositions.getX(i), z = terrainPositions.getZ(i);
+    terrainPositions.setY(i, terrainHeight(x, z));
+  }
+  terrainGeometry.computeVertexNormals();
+
+  const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x84977a, roughness: 0.96, metalness: 0 });
+  const terrain = new THREE.Mesh(terrainGeometry, groundMaterial);
+  terrain.receiveShadow = true;
+  scene.add(terrain);
+
+  const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x30383d, roughness: 0.92 });
+  const markingMaterial = new THREE.MeshStandardMaterial({ color: 0xe5dbc0, roughness: 0.85 });
+  function addRoad(x, z, width, length, rotation = 0) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, length), roadMaterial);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = rotation;
+    mesh.position.set(x, 0.09, z);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    return mesh;
+  }
+  addRoad(0, 0, 17, 440);
+  addRoad(0, 0, 440, 17, Math.PI / 2);
+  for (let n = -210; n <= 210; n += 18) {
+    const dashA = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.025, 5), markingMaterial);
+    dashA.position.set(0, 0.13, n);
+    scene.add(dashA);
+    const dashB = new THREE.Mesh(new THREE.BoxGeometry(5, 0.025, 0.16), markingMaterial);
+    dashB.position.set(n, 0.13, 0);
+    scene.add(dashB);
+  }
+  // One elevated avenue marks the first viaduct corridor.
+  const viaduct = new THREE.Mesh(
+    new THREE.BoxGeometry(10, 0.9, 104),
+    new THREE.MeshStandardMaterial({ color: 0x657278, roughness: 0.82 })
+  );
+  viaduct.position.set(40, 5.1, 0);
+  viaduct.castShadow = true;
+  viaduct.receiveShadow = true;
+  scene.add(viaduct);
+  for (let z = -44; z <= 44; z += 22) {
+    const support = new THREE.Mesh(new THREE.BoxGeometry(1.5, 5, 1.5), new THREE.MeshStandardMaterial({ color: 0x9b9f9a, roughness: 0.9 }));
+    support.position.set(40, 2.6, z);
+    support.castShadow = true;
+    scene.add(support);
+  }
+
+  const palette = [0xc8bba8, 0xb6c5c4, 0xd4c9b7, 0x8e9e9a, 0xd2b99f, 0x9eafb9, 0xded8cc];
+  const buildingMaterials = palette.map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.78 }));
+  const colliders = [];
+  function addBuilding(x, z, width, depth, height, variant = 0, includeCollider = true) {
+    const base = terrainHeight(x, z);
+    const material = buildingMaterials[Math.abs(variant) % buildingMaterials.length];
+    const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+    body.position.set(x, base + height / 2, z);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    scene.add(body);
+
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 0.25, 0.3, depth + 0.25),
+      new THREE.MeshStandardMaterial({ color: 0x4d595a, roughness: 0.9 })
+    );
+    roof.position.set(x, base + height + 0.15, z);
+    roof.castShadow = true;
+    scene.add(roof);
+
+    const windowMaterial = new THREE.MeshPhysicalMaterial({ color: 0x31505b, metalness: 0.18, roughness: 0.24, clearcoat: 0.35 });
+    const floors = Math.max(1, Math.floor(height / 3.2));
+    for (let floor = 0; floor < floors; floor++) {
+      for (const side of [-1, 1]) {
+        const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(width * 0.2, 1.05, 0.06), windowMaterial);
+        windowMesh.position.set(x + side * width * 0.27, base + 1.8 + floor * 3.1, z + depth / 2 + 0.04);
+        scene.add(windowMesh);
+        const rearWindow = windowMesh.clone();
+        rearWindow.position.z = z - depth / 2 - 0.04;
+        scene.add(rearWindow);
+      }
+    }
+    if (includeCollider) colliders.push({ x, z, halfX: width / 2, halfZ: depth / 2 });
+    return body;
+  }
+
+  // First urban district: procedural block placement and mixed building heights.
+  for (let bx = -4; bx <= 4; bx++) {
+    for (let bz = -4; bz <= 4; bz++) {
+      if (Math.abs(bx) < 2 && Math.abs(bz) < 2) continue;
+      const blockX = bx * 34, blockZ = bz * 34;
+      const count = 1 + Math.floor(hash(bx + 30, bz + 30) * 3);
+      for (let k = 0; k < count; k++) {
+        const ox = (hash(bx * 7 + k, bz * 3 + k) - 0.5) * 17;
+        const oz = (hash(bx * 5 + k + 2, bz * 9 + k) - 0.5) * 17;
+        const w = 8 + hash(bx + k + 3, bz) * 6;
+        const d = 8 + hash(bz + k, bx) * 6;
+        const h = 8 + hash(bx + k, bz - k) * 27;
+        addBuilding(blockX + ox, blockZ + oz, w, d, h, bx + bz + k);
+      }
+    }
+  }
+
+  // Shopping Central: exterior three-floor massing, glazed bands and parking study.
+  const mallX = -74, mallZ = -65, mallBase = terrainHeight(-74, -65);
+  const mall = new THREE.Mesh(new THREE.BoxGeometry(70, 15, 46), new THREE.MeshStandardMaterial({ color: 0xbab8ae, roughness: 0.62 }));
+  mall.position.set(mallX, mallBase + 7.5, mallZ);
+  mall.castShadow = true;
+  mall.receiveShadow = true;
+  scene.add(mall);
+  colliders.push({ x: mallX, z: mallZ, halfX: 35, halfZ: 23 });
+
+  const glassBandMaterial = new THREE.MeshPhysicalMaterial({ color: 0x8eafb7, metalness: 0.12, roughness: 0.2, clearcoat: 0.65 });
+  for (let floor = 0; floor < 3; floor++) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(70.5, 2.7, 46.5), glassBandMaterial);
+    band.position.set(mallX, mallBase + 3.1 + floor * 4.6, mallZ);
+    scene.add(band);
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(72, 0.42, 48), new THREE.MeshStandardMaterial({ color: 0xd5d2c7, roughness: 0.75 }));
+    slab.position.set(mallX, mallBase + 4.55 + floor * 4.6, mallZ);
+    slab.castShadow = true;
+    scene.add(slab);
+  }
+  const mallSign = new THREE.Mesh(new THREE.BoxGeometry(22, 1.6, 0.45), new THREE.MeshStandardMaterial({ color: 0xb5e6ce, emissive: 0x29553e, emissiveIntensity: 0.9 }));
+  mallSign.position.set(mallX, mallBase + 12.2, mallZ + 23.35);
+  scene.add(mallSign);
+  const parking = new THREE.Mesh(new THREE.PlaneGeometry(90, 42), new THREE.MeshStandardMaterial({ color: 0x485255, roughness: 0.94 }));
+  parking.rotation.x = -Math.PI / 2;
+  parking.position.set(mallX, mallBase + 0.12, mallZ - 48);
+  parking.receiveShadow = true;
+  scene.add(parking);
+  for (let x = mallX - 38; x <= mallX + 38; x += 8) {
+    for (let z = mallZ - 64; z <= mallZ - 52; z += 5) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 3.5), markingMaterial);
+      stripe.position.set(x, mallBase + 0.16, z);
+      scene.add(stripe);
+    }
+  }
+
+  // Stadium-inspired landmark and a green park zone with instanced trees.
+  const stadiumBase = terrainHeight(105, 60);
+  const stadium = new THREE.Mesh(
+    new THREE.CylinderGeometry(22, 25, 9, 48, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xc6c9c4, roughness: 0.72, side: THREE.DoubleSide })
+  );
+  stadium.scale.z = 0.72;
+  stadium.position.set(105, stadiumBase + 4.5, 60);
+  stadium.castShadow = true;
+  scene.add(stadium);
+  const field = new THREE.Mesh(new THREE.CircleGeometry(17, 48), new THREE.MeshStandardMaterial({ color: 0x63845c, roughness: 0.95 }));
+  field.rotation.x = -Math.PI / 2;
+  field.scale.set(1.25, 0.78, 1);
+  field.position.set(105, stadiumBase + 0.1, 60);
+  scene.add(field);
+
+  const trunkGeometry = new THREE.CylinderGeometry(0.18, 0.25, 2.4, 7);
+  const crownGeometry = new THREE.SphereGeometry(1.6, 10, 8);
+  const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x66503b, roughness: 0.95 });
+  const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x496e4d, roughness: 0.95 });
+  const treeCount = 170;
+  const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, treeCount);
+  const crowns = new THREE.InstancedMesh(crownGeometry, crownMaterial, treeCount);
+  const dummy = new THREE.Object3D();
+  let treeIndex = 0;
+  for (let i = 0; i < treeCount; i++) {
+    const x = 132 + (hash(i, 19) - 0.5) * 72;
+    const z = -52 + (hash(i, 83) - 0.5) * 76;
+    if (Math.abs(x) < 12 || Math.abs(z) < 12) continue;
+    const y = terrainHeight(x, z);
+    dummy.position.set(x, y + 1.2, z);
+    dummy.scale.setScalar(0.75 + hash(i, 5) * 0.65);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(treeIndex, dummy.matrix);
+    dummy.position.set(x, y + 3.0, z);
+    dummy.scale.setScalar(0.85 + hash(i, 8) * 0.9);
+    dummy.updateMatrix();
+    crowns.setMatrixAt(treeIndex, dummy.matrix);
+    treeIndex++;
+    if (treeIndex >= treeCount) break;
+  }
+  trunks.count = treeIndex;
+  crowns.count = treeIndex;
+  trunks.castShadow = true;
+  crowns.castShadow = true;
+  scene.add(trunks, crowns);
+
+  // Sandy coastline and an initial water surface; advanced wave/reflection simulation is a later pass.
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(460, 30), new THREE.MeshStandardMaterial({ color: 0xd7c29a, roughness: 0.96 }));
+  sand.rotation.x = -Math.PI / 2;
+  sand.position.set(0, -0.7, -185);
+  scene.add(sand);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(460, 100), new THREE.MeshPhysicalMaterial({ color: 0x4e9eae, roughness: 0.25, metalness: 0.08, clearcoat: 0.85 }));
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.set(0, -1.1, -250);
+  scene.add(sea);
+  const dune = new THREE.Mesh(new THREE.SphereGeometry(25, 32, 20), new THREE.MeshStandardMaterial({ color: 0x718968, roughness: 1 }));
+  dune.scale.set(1.35, 0.95, 0.7);
+  dune.position.set(152, 7, -184);
+  dune.castShadow = true;
+  scene.add(dune);
+
+  // Temporary third-person avatar. Detailed rig, clothing and NPC systems are separate milestones.
+  const player = new THREE.Group();
+  scene.add(player);
+  const skinMaterial = new THREE.MeshStandardMaterial({ color: 0xb98261, roughness: 0.72 });
+  const shirtMaterial = new THREE.MeshStandardMaterial({ color: 0x344d55, roughness: 0.82 });
+  const pantsMaterial = new THREE.MeshStandardMaterial({ color: 0x26313a, roughness: 0.9 });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.75, 5, 10), shirtMaterial);
+  torso.position.y = 1.45; torso.castShadow = true; player.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 20, 16), skinMaterial);
+  head.position.y = 2.25; head.castShadow = true; player.add(head);
+  const legs = [], arms = [];
+  for (const side of [-1, 1]) {
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.62, 4, 8), pantsMaterial);
+    leg.position.set(side * 0.2, 0.57, 0); leg.castShadow = true; player.add(leg); legs.push(leg);
+    const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.58, 4, 8), skinMaterial);
+    arm.position.set(side * 0.53, 1.48, 0); arm.rotation.z = side * 0.12; arm.castShadow = true; player.add(arm); arms.push(arm);
+  }
+  player.position.set(0, terrainHeight(0, 25), 25);
+
+  const keys = new Set();
+  let yaw = 0, pitch = 0.17, started = false, pointerLocked = false, walkTime = 0;
+  const target = new THREE.Vector3(), desiredCamera = new THREE.Vector3();
+  function requestMouseLock() { if (started && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); }
+  startButton.addEventListener('click', () => {
+    started = true;
+    welcome.classList.add('hidden');
+    controlsHint.classList.add('visible');
+    crosshair.classList.add('visible');
+    requestMouseLock();
+  });
+  canvas.addEventListener('click', requestMouseLock);
+  document.addEventListener('pointerlockchange', () => { pointerLocked = document.pointerLockElement === canvas; });
+  document.addEventListener('mousemove', event => {
+    if (!pointerLocked) return;
+    yaw -= event.movementX * 0.0022;
+    pitch = THREE.MathUtils.clamp(pitch - event.movementY * 0.0018, -0.12, 0.72);
+  });
+  addEventListener('keydown', event => {
+    keys.add(event.code);
+    if (started && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
+    if (event.code === 'Escape') {
+      controlsHint.classList.remove('visible');
+      crosshair.classList.remove('visible');
+    }
+  });
+  addEventListener('keyup', event => keys.delete(event.code));
+  function collides(x, z) {
+    return colliders.some(c => Math.abs(x - c.x) < c.halfX + 0.62 && Math.abs(z - c.z) < c.halfZ + 0.62);
+  }
+
+  let lastTime = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((now - lastTime) / 1000, 0.04);
+    lastTime = now;
+
+    if (started) {
+      const forward = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+      const sideways = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      const inputLength = Math.hypot(forward, sideways) || 1;
+      const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 9.2 : 5.1;
+      const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * sideways) / inputLength * speed * dt;
+      const dz = (-Math.cos(yaw) * forward + Math.sin(yaw) * sideways) / inputLength * speed * dt;
+      let moving = false;
+
+      if (forward || sideways) {
+        const nextX = player.position.x + dx;
+        const nextZ = player.position.z + dz;
+        if (Math.abs(nextX) < 218 && !collides(nextX, player.position.z)) { player.position.x = nextX; moving = true; }
+        if (Math.abs(nextZ) < 218 && !collides(player.position.x, nextZ)) { player.position.z = nextZ; moving = true; }
+        player.rotation.y = Math.atan2(dx, -dz);
+        walkTime += dt * speed;
+      }
+      player.position.y = terrainHeight(player.position.x, player.position.z);
+      legs.forEach((leg, index) => { leg.rotation.x = moving ? Math.sin(walkTime * 1.55 + index * Math.PI) * 0.55 : 0; });
+      arms.forEach((arm, index) => { arm.rotation.x = moving ? -Math.sin(walkTime * 1.55 + index * Math.PI) * 0.42 : 0; });
+    }
+
+    target.set(player.position.x, player.position.y + 1.55, player.position.z);
+    const distance = 8.4;
+    const horizontal = Math.cos(pitch) * distance;
+    desiredCamera.set(
+      target.x + Math.sin(yaw) * horizontal,
+      target.y + 2.0 + Math.sin(pitch) * distance,
+      target.z + Math.cos(yaw) * horizontal
+    );
+    camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * dt));
+    camera.lookAt(target);
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+  });
+  status.textContent = 'MUNDO 3D CARREGADO';
+  loading.classList.add('done');
+  setTimeout(() => loading.remove(), 700);
+} catch (error) {
+  console.error(error);
+  loading.classList.add('done');
+  errorBox.hidden = false;
+  errorBox.textContent = 'Não foi possível iniciar o 3D: ' + error.message + '. Confira WebGL2 e conexão com a biblioteca Three.js.';
+}
