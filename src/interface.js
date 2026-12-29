@@ -34,6 +34,9 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
   const helpPanel = document.querySelector('#help-panel');
   const mapCanvas = document.querySelector('#mini-map');
   const mapCtx = mapCanvas.getContext('2d');
+  const mapZoomOut = document.querySelector('#map-zoom-out');
+  const mapZoomIn = document.querySelector('#map-zoom-in');
+  const mapCenterButton = document.querySelector('#map-center');
   const sensitivityInput = document.querySelector('#mouse-sensitivity');
   const sensitivityValue = document.querySelector('#mouse-sensitivity-value');
   const invertYInput = document.querySelector('#invert-mouse-y');
@@ -50,6 +53,9 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
   let captureButton = null;
   let sensitivity = 1;
   let invertY = false;
+  let mapZoom = 1;
+  let mapCenterX = 0;
+  let mapCenterZ = 0;
 
   try {
     const saved = JSON.parse(localStorage.getItem('horizonte-input-settings-v1') || 'null');
@@ -177,6 +183,14 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
   buttons.help.addEventListener('click', () => togglePanel(helpPanel, buttons.help));
   buttons.close.forEach(button => button.addEventListener('click', closePanels));
 
+  mapZoomOut.addEventListener('click', () => { mapZoom = Math.max(0.7, mapZoom - 0.2); drawMap(); });
+  mapZoomIn.addEventListener('click', () => { mapZoom = Math.min(2.4, mapZoom + 0.2); drawMap(); });
+  mapCenterButton.addEventListener('click', () => {
+    mapCenterX = player.position.x;
+    mapCenterZ = player.position.z;
+    drawMap();
+  });
+
   document.querySelector('#quality').addEventListener('change', event => {
     const quality = event.target.value;
     const ratios = { low: 0.8, medium: 1.0, high: 1.2 };
@@ -197,13 +211,17 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.fillStyle = '#17262b';
     ctx.fillRect(0, 0, w, h);
 
-    const scale = Math.min(w, h) / worldSize;
-    const px = x => w / 2 + x * scale;
-    const pz = z => h / 2 + z * scale;
+    const scale = Math.min(w, h) / worldSize * mapZoom;
+    const px = x => w / 2 + (x - mapCenterX) * scale;
+    const pz = z => h / 2 + (z - mapCenterZ) * scale;
     const mallDistrict = { minX: -153, maxX: -17, minZ: -153, maxZ: -17 };
     const parkDistrict = { minX: 85, maxX: 153, minZ: -85, maxZ: -17 };
     const reservedDistricts = [mallDistrict, parkDistrict];
 
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
     ctx.fillStyle = '#397f91';
     ctx.fillRect(0, 0, w, pz(-200));
     ctx.fillStyle = '#d8c59e';
@@ -319,6 +337,7 @@ export function createInterface({ renderer, player, worldSize = 460 }) {
     ctx.beginPath();
     ctx.arc(px(player.position.x), pz(player.position.z), 11, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
   }
 
   function update() {
