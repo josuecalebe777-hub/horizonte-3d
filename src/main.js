@@ -300,6 +300,7 @@ try {
     color: 0x31505b, metalness: 0.18, roughness: 0.24, clearcoat: 0.35
   });
   const colliders = [];
+  const cameraBlockers = [];
   const windowInstances = [];
   const windowGeometry = new THREE.BoxGeometry(2.0, 1.05, 0.08);
   function addBuilding(x, z, width, depth, height, variant = 0, includeCollider = true) {
@@ -310,6 +311,7 @@ try {
     body.castShadow = true;
     body.receiveShadow = true;
     scene.add(body);
+    cameraBlockers.push(body);
 
     const roof = new THREE.Mesh(
       new THREE.BoxGeometry(width + 0.25, 0.3, depth + 0.25),
@@ -318,6 +320,7 @@ try {
     roof.position.set(x, base + height + 0.15, z);
     roof.castShadow = true;
     scene.add(roof);
+    cameraBlockers.push(roof);
 
     const floors = Math.max(1, Math.floor(height / 3.2));
     for (let floor = 0; floor < floors; floor++) {
@@ -393,6 +396,7 @@ try {
   mall.castShadow = true;
   mall.receiveShadow = true;
   scene.add(mall);
+  cameraBlockers.push(mall);
   colliders.push({ x: mallX, z: mallZ, halfX: 35, halfZ: 23 });
 
   const glassBandMaterial = new THREE.MeshPhysicalMaterial({ color: 0x8eafb7, metalness: 0.12, roughness: 0.2, clearcoat: 0.65 });
@@ -525,15 +529,21 @@ try {
   const gameInterface = createInterface({ renderer, player });
 
   const keys = new Set();
-  let yaw = 0, pitch = 0.17, started = false, pointerLocked = false, walkTime = 0;
+  let yaw = 0, pitch = 0.10, started = false, pointerLocked = false, walkTime = 0;
   let cameraDistance = 8.4;
+  const baseMouseSensitivity = 0.00125;
   const target = new THREE.Vector3(), desiredCamera = new THREE.Vector3();
-  function requestMouseLock() { if (started && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); }
+  const cameraRaycaster = new THREE.Raycaster();
+  const cameraDirection = new THREE.Vector3();
+  const cameraOffset = new THREE.Vector3();
+
+  function requestMouseLock() {
+    if (!started || document.querySelector('.game-panel.open')) return;
+    if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+  }
   startButton.addEventListener('click', () => {
     started = true;
     welcome.classList.add('hidden');
-    controlsHint.classList.add('visible');
-    crosshair.classList.add('visible');
     requestMouseLock();
   });
   canvas.addEventListener('click', requestMouseLock);
@@ -542,24 +552,35 @@ try {
     if (started) {
       controlsHint.classList.toggle('visible', !pointerLocked);
       crosshair.classList.toggle('visible', pointerLocked);
+      status.textContent = pointerLocked ? 'CÂMERA ATIVA · ESC LIBERA O MOUSE' : 'CURSOR LIVRE · CLIQUE NO MUNDO PARA VOLTAR';
     }
   });
   canvas.addEventListener('wheel', event => {
-    if (!started) return;
-    cameraDistance = THREE.MathUtils.clamp(cameraDistance + Math.sign(event.deltaY) * 0.75, 4.5, 14.0);
+    if (!started || document.querySelector('.game-panel.open')) return;
+    cameraDistance = THREE.MathUtils.clamp(cameraDistance + Math.sign(event.deltaY) * 0.55, 4.2, 13.5);
     event.preventDefault();
   }, { passive: false });
   document.addEventListener('mousemove', event => {
     if (!pointerLocked) return;
-    yaw -= event.movementX * 0.0022;
-    pitch = THREE.MathUtils.clamp(pitch - event.movementY * 0.0018, -0.12, 0.72);
+    const input = gameInterface.getInputOptions();
+    const sensitivity = baseMouseSensitivity * input.sensitivity;
+    yaw += event.movementX * sensitivity;
+    const verticalDirection = input.invertY ? -1 : 1;
+    pitch = THREE.MathUtils.clamp(
+      pitch + event.movementY * sensitivity * verticalDirection,
+      -0.42,
+      0.68
+    );
   });
   addEventListener('keydown', event => {
-    keys.add(event.code);
-    if (started && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(event.code)) event.preventDefault();
     if (event.code === 'Escape') {
-      controlsHint.classList.remove('visible');
-      crosshair.classList.remove('visible');
+      if (document.querySelector('.game-panel.open')) gameInterface.close();
+      return;
+    }
+    const bindings = gameInterface.getBindings();
+    if (Object.values(bindings).includes(event.code)) {
+      keys.add(event.code);
+      event.preventDefault();
     }
   });
   addEventListener('keyup', event => keys.delete(event.code));
@@ -574,10 +595,11 @@ try {
     lastTime = now;
 
     if (started && !document.querySelector('.game-panel.open')) {
-      const forward = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
-      const sideways = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+      const bindings = gameInterface.getBindings();
+      const forward = (keys.has(bindings.forward) ? 1 : 0) - (keys.has(bindings.backward) ? 1 : 0);
+      const sideways = (keys.has(bindings.right) ? 1 : 0) - (keys.has(bindings.left) ? 1 : 0);
       const inputLength = Math.hypot(forward, sideways) || 1;
-      const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 9.2 : 5.1;
+      const speed = keys.has(bindings.sprint) ? 9.2 : 5.1;
       const dx = (Math.sin(yaw) * forward + Math.cos(yaw) * sideways) / inputLength * speed * dt;
       const dz = (-Math.cos(yaw) * forward + Math.sin(yaw) * sideways) / inputLength * speed * dt;
       let moving = false;
@@ -599,11 +621,25 @@ try {
     const distance = cameraDistance;
     const horizontal = Math.cos(pitch) * distance;
     desiredCamera.set(
-      target.x + Math.sin(yaw) * horizontal,
-      target.y + 2.0 + Math.sin(pitch) * distance,
+      target.x - Math.sin(yaw) * horizontal,
+      target.y + 1.65 + Math.sin(pitch) * distance,
       target.z + Math.cos(yaw) * horizontal
     );
-    camera.position.lerp(desiredCamera, 1 - Math.exp(-7 * dt));
+
+    // Keep the third-person camera outside walls and building volumes.
+    cameraOffset.copy(desiredCamera).sub(target);
+    const desiredDistance = cameraOffset.length();
+    cameraDirection.copy(cameraOffset).normalize();
+    cameraRaycaster.set(target, cameraDirection);
+    cameraRaycaster.near = 0.25;
+    cameraRaycaster.far = desiredDistance;
+    const cameraHits = cameraRaycaster.intersectObjects(cameraBlockers, false);
+    if (cameraHits.length) {
+      const safeDistance = Math.max(2.2, cameraHits[0].distance - 0.35);
+      desiredCamera.copy(target).addScaledVector(cameraDirection, safeDistance);
+    }
+
+    camera.position.lerp(desiredCamera, 1 - Math.exp(-13 * dt));
     camera.lookAt(target);
     gameInterface.update();
     renderer.render(scene, camera);
