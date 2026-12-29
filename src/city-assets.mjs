@@ -454,14 +454,19 @@ export function createVehicle(THREE, { color = 0xb9c2c3, style = 'sedan', headli
       addMesh(THREE, wheelAssembly, wheel, rubber, [0, 0, 0], [0, Math.PI / 2, 0]);
       addMesh(THREE, wheelAssembly, brakeDisc, dark, [side * -0.01, 0, 0], [0, 0, Math.PI / 2]);
       addMesh(THREE, wheelAssembly, rim, chrome, [side * 0.045, 0, 0], [0, 0, Math.PI / 2]);
+      const spokeBatch = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.055, 0.27, 0.055), spokeMaterial, 10
+      );
+      const spokeTransform = new THREE.Object3D();
       for (let spoke = 0; spoke < 10; spoke++) {
         const angle = spoke * Math.PI * 2 / 10;
-        addMesh(
-          THREE, wheelAssembly, new THREE.BoxGeometry(0.055, 0.27, 0.055), spokeMaterial,
-          [side * 0.082, Math.sin(angle) * 0.11, Math.cos(angle) * 0.11],
-          [angle, 0, 0]
-        );
+        spokeTransform.position.set(side * 0.082, Math.sin(angle) * 0.11, Math.cos(angle) * 0.11);
+        spokeTransform.rotation.set(angle, 0, 0);
+        spokeTransform.updateMatrix();
+        spokeBatch.setMatrixAt(spoke, spokeTransform.matrix);
       }
+      spokeBatch.instanceMatrix.needsUpdate = true;
+      wheelAssembly.add(spokeBatch);
       addMesh(THREE, wheelAssembly, hub, dark, [side * 0.125, 0, 0], [0, 0, Math.PI / 2]);
       wheelAssemblies.push(wheelAssembly);
 

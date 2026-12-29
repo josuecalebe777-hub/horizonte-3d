@@ -465,7 +465,7 @@ try {
   function addBuilding(x, z, width, depth, height, variant = 0, includeCollider = true) {
     const base = terrainHeight(x, z);
     const distanceFromCenter = Math.hypot(x, z);
-    if (distanceFromCenter < 150) {
+    if (distanceFromCenter < 90) {
       const asset = createArchitecturalBuilding(THREE, {
         x, z, width, depth, height, variant, groundY: base,
         buildingMaterials, roofMaterial, windowMaterial
@@ -808,7 +808,7 @@ try {
   for (const line of gridLines) {
     const verticalSegments = getVerticalStreetSegments(line);
     const horizontalSegments = getHorizontalStreetSegments(line);
-    if (Math.abs(line) <= 119) {
+    if (Math.abs(line) <= 119 && line !== 0) {
       for (const segment of verticalSegments) {
         for (let z = segment.start + 38; z < segment.end - 12; z += 56) {
           for (const side of [-1, 1]) {
