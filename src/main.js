@@ -475,6 +475,7 @@ try {
 
   const keys = new Set();
   let yaw = 0, pitch = 0.17, started = false, pointerLocked = false, walkTime = 0;
+  let cameraDistance = 8.4;
   const target = new THREE.Vector3(), desiredCamera = new THREE.Vector3();
   function requestMouseLock() { if (started && document.pointerLockElement !== canvas) canvas.requestPointerLock?.(); }
   startButton.addEventListener('click', () => {
@@ -485,7 +486,18 @@ try {
     requestMouseLock();
   });
   canvas.addEventListener('click', requestMouseLock);
-  document.addEventListener('pointerlockchange', () => { pointerLocked = document.pointerLockElement === canvas; });
+  document.addEventListener('pointerlockchange', () => {
+    pointerLocked = document.pointerLockElement === canvas;
+    if (started) {
+      controlsHint.classList.toggle('visible', !pointerLocked);
+      crosshair.classList.toggle('visible', pointerLocked);
+    }
+  });
+  canvas.addEventListener('wheel', event => {
+    if (!started) return;
+    cameraDistance = THREE.MathUtils.clamp(cameraDistance + Math.sign(event.deltaY) * 0.75, 4.5, 14.0);
+    event.preventDefault();
+  }, { passive: false });
   document.addEventListener('mousemove', event => {
     if (!pointerLocked) return;
     yaw -= event.movementX * 0.0022;
@@ -533,7 +545,7 @@ try {
     }
 
     target.set(player.position.x, player.position.y + 1.55, player.position.z);
-    const distance = 8.4;
+    const distance = cameraDistance;
     const horizontal = Math.cos(pitch) * distance;
     desiredCamera.set(
       target.x + Math.sin(yaw) * horizontal,
