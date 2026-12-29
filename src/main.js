@@ -493,19 +493,49 @@ try {
   crowns.castShadow = true;
   scene.add(trunks, crowns);
 
-  // Sandy coastline and an initial water surface; advanced wave/reflection simulation is a later pass.
-  const sand = new THREE.Mesh(new THREE.PlaneGeometry(460, 30), new THREE.MeshStandardMaterial({ color: 0xd7c29a, roughness: 0.96 }));
+  // Coastal materials and a subdivided water surface with gentle, animated wind waves.
+  const sandMaterial = makeSurfaceMaterial(THREE, {
+    baseColor: 0xd7c29a, seed: 91, scale: 8, roughness: 0.98,
+    normalStrength: 1.2, repeat: [18, 4], colorVariation: 0.09
+  });
+  const sand = new THREE.Mesh(new THREE.PlaneGeometry(460, 30), sandMaterial);
   sand.rotation.x = -Math.PI / 2;
   sand.position.set(0, -0.7, -185);
+  sand.receiveShadow = true;
   scene.add(sand);
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(460, 100), new THREE.MeshPhysicalMaterial({ color: 0x4e9eae, roughness: 0.25, metalness: 0.08, clearcoat: 0.85 }));
-  sea.rotation.x = -Math.PI / 2;
+
+  const seaGeometry = new THREE.PlaneGeometry(460, 100, 96, 32);
+  seaGeometry.rotateX(-Math.PI / 2);
+  const seaPositions = seaGeometry.attributes.position;
+  const seaRestPositions = new Float32Array(seaPositions.array);
+  const seaMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x4e9eae, roughness: 0.2, metalness: 0.06,
+    clearcoat: 0.92, clearcoatRoughness: 0.16,
+    envMapIntensity: 0.8
+  });
+  const sea = new THREE.Mesh(seaGeometry, seaMaterial);
   sea.position.set(0, -1.1, -250);
+  sea.receiveShadow = true;
   scene.add(sea);
-  const dune = new THREE.Mesh(new THREE.SphereGeometry(25, 32, 20), new THREE.MeshStandardMaterial({ color: 0x718968, roughness: 1 }));
+
+  // A restrained foam edge separates wet sand from the first water line.
+  const shoreFoam = new THREE.Mesh(
+    new THREE.PlaneGeometry(460, 1.1),
+    new THREE.MeshBasicMaterial({ color: 0xc7e1d9, transparent: true, opacity: 0.34, depthWrite: false })
+  );
+  shoreFoam.rotation.x = -Math.PI / 2;
+  shoreFoam.position.set(0, -0.93, -200.1);
+  scene.add(shoreFoam);
+
+  const duneMaterial = makeSurfaceMaterial(THREE, {
+    baseColor: 0x718968, seed: 114, scale: 6, roughness: 0.98,
+    normalStrength: 2.0, repeat: [4, 3], colorVariation: 0.13
+  });
+  const dune = new THREE.Mesh(new THREE.SphereGeometry(25, 48, 28), duneMaterial);
   dune.scale.set(1.35, 0.95, 0.7);
   dune.position.set(152, 7, -184);
   dune.castShadow = true;
+  dune.receiveShadow = true;
   scene.add(dune);
 
   // Temporary third-person avatar. Detailed rig, clothing and NPC systems are separate milestones.
@@ -599,6 +629,20 @@ try {
     requestAnimationFrame(animate);
     const dt = Math.min((now - lastTime) / 1000, 0.04);
     lastTime = now;
+
+    const waveTime = now * 0.00035;
+    for (let i = 0; i < seaPositions.count; i++) {
+      const index = i * 3;
+      const x = seaRestPositions[index];
+      const z = seaRestPositions[index + 2];
+      const waveA = Math.sin(x * 0.026 + waveTime * 2.0) * 0.075;
+      const waveB = Math.sin(z * 0.092 - waveTime * 1.35 + x * 0.009) * 0.035;
+      const waveC = Math.sin((x + z) * 0.018 + waveTime * 0.8) * 0.025;
+      seaPositions.array[index + 1] = seaRestPositions[index + 1] + waveA + waveB + waveC;
+    }
+    seaPositions.needsUpdate = true;
+    seaGeometry.computeVertexNormals();
+    shoreFoam.position.x = Math.sin(waveTime * 0.42) * 0.28;
 
     if (started && !document.querySelector('.game-panel.open')) {
       const bindings = gameInterface.getBindings();
