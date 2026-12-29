@@ -1,7 +1,11 @@
 // Deterministic vertical movement controller for keyboard jump.
+export const DEFAULT_JUMP_SPEED = 7.5;
+export const DEFAULT_JUMP_GRAVITY = 18.5;
+export const DEFAULT_JUMP_DURATION = (2 * DEFAULT_JUMP_SPEED) / DEFAULT_JUMP_GRAVITY;
+
 export function stepJump(state, jumpRequested, groundY, deltaSeconds, options = {}) {
-  const jumpSpeed = Number.isFinite(options.jumpSpeed) ? options.jumpSpeed : 7.5;
-  const gravity = Number.isFinite(options.gravity) ? options.gravity : 18.5;
+  const jumpSpeed = Number.isFinite(options.jumpSpeed) ? options.jumpSpeed : DEFAULT_JUMP_SPEED;
+  const gravity = Number.isFinite(options.gravity) ? options.gravity : DEFAULT_JUMP_GRAVITY;
   const dt = Math.max(0, Math.min(deltaSeconds, 0.05));
   let y = state.y;
   let velocity = state.velocity;

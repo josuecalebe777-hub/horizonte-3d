@@ -4,7 +4,8 @@ import { makeSurfaceMaterial, tileMaterial } from './materials.js';
 import { calculateMovementVector, moveWithAxisSliding } from './movement.mjs';
 import { createPlayerCharacter } from './character.mjs';
 import { loadRealAvatar } from './avatar-loader.mjs';
-import { stepJump } from './jump.mjs';
+import { stepJump, DEFAULT_JUMP_DURATION } from './jump.mjs';
+import { resolveAnimationState, jumpStyleAtTakeoff } from './animation-state.mjs';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -674,6 +675,7 @@ try {
   let verticalVelocity = 0;
   let grounded = true;
   let avatarAnimationState = 'idle';
+  let jumpAnimationStyle = 'walk';
   let cameraDistance = 6.2;
   const baseMouseSensitivity = 0.0009;
   const target = new THREE.Vector3(), desiredCamera = new THREE.Vector3();
@@ -810,17 +812,27 @@ try {
         groundY,
         dt
       );
+      if (jumpStep.started) {
+        // Choose the take-off animation from the buttons held at the instant of jump.
+        jumpAnimationStyle = jumpStyleAtTakeoff({ moving, sprinting });
+      }
       player.position.y = jumpStep.y;
       verticalVelocity = jumpStep.velocity;
       grounded = jumpStep.grounded;
       jumpQueued = false;
 
-      const nextAnimationState = !grounded
-        ? (moving ? 'runningJump' : 'jump')
-        : (moving ? (sprinting ? 'run' : 'walk') : 'idle');
+      const nextAnimationState = resolveAnimationState({
+        grounded,
+        moving,
+        sprinting,
+        jumpStyle: jumpAnimationStyle
+      });
       if (nextAnimationState !== avatarAnimationState) {
         avatarAnimationState = nextAnimationState;
-        realAvatar.setState(nextAnimationState);
+        realAvatar.setState(nextAnimationState, {
+          movementSpeed: moving ? (sprinting ? 9.2 : 5.1) : 0,
+          jumpDuration: DEFAULT_JUMP_DURATION
+        });
       }
       if (realAvatar.loaded) realAvatar.update(dt);
       else avatar.updateWalk(walkTime, moving);

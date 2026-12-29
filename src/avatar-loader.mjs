@@ -1,11 +1,40 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+const CLIP_SUFFIXES = Object.freeze({
+  idle: ['man_idle', 'man_standing'],
+  walk: ['man_walk'],
+  run: ['man_run'],
+  jump: ['man_jump'],
+  runningJump: ['man_runningjump']
+});
+
+function findAuthoredClip(clips, suffixes) {
+  return clips.find(clip => {
+    const name = clip.name.toLowerCase().split('|').pop();
+    return suffixes.some(suffix => name === suffix);
+  });
+}
+
+function materialSlot(name = '') {
+  const key = name.toLowerCase();
+  if (key.includes('shirt')) return 'shirt';
+  if (key.includes('pants')) return 'pants';
+  if (key.includes('shoes')) return 'shoes';
+  if (key.includes('socks')) return 'socks';
+  if (key.includes('hair')) return 'hair';
+  if (key.includes('skin')) return 'skin';
+  if (key.includes('eyes')) return 'eyes';
+  return null;
+}
+
 export function loadRealAvatar(THREE, playerGroup, { onLoad = () => {}, onError = () => {} } = {}) {
   const loader = new GLTFLoader();
   let mixer = null;
   let actions = {};
   let activeAction = null;
   let loaded = false;
+  const bonesByName = new Map();
+  const materialsBySlot = new Map();
   const modelUrl = new URL('../assets/characters/quaternius-man.glb', import.meta.url).href;
 
   loader.load(modelUrl, gltf => {
@@ -23,43 +52,47 @@ export function loadRealAvatar(THREE, playerGroup, { onLoad = () => {}, onError 
     normalizedRoot.add(model);
 
     model.traverse(object => {
+      if (object.isBone) bonesByName.set(object.name.toLowerCase(), object);
       if (!object.isMesh) return;
       object.castShadow = true;
       object.receiveShadow = true;
       object.frustumCulled = true;
-      if (Array.isArray(object.material)) {
-        object.material.forEach(material => { material.needsUpdate = true; });
-      } else if (object.material) {
-        object.material.needsUpdate = true;
-      }
+
+      const wasArray = Array.isArray(object.material);
+      const clonedMaterials = (wasArray ? object.material : [object.material]).map(material => {
+        const instance = material.clone();
+        instance.needsUpdate = true;
+        const slot = materialSlot(instance.name);
+        if (slot) {
+          if (!materialsBySlot.has(slot)) materialsBySlot.set(slot, []);
+          materialsBySlot.get(slot).push(instance);
+        }
+        return instance;
+      });
+      object.material = wasArray ? clonedMaterials : clonedMaterials[0];
     });
 
     playerGroup.clear();
     playerGroup.add(normalizedRoot);
 
     mixer = new THREE.AnimationMixer(model);
-    const findClip = (...tokens) => gltf.animations.find(clip => {
-      const name = clip.name.toLowerCase();
-      return tokens.some(token => name.includes(token));
-    });
-    const definitions = {
-      idle: findClip('man_idle', 'idle'),
-      walk: findClip('man_walk', 'walk'),
-      run: findClip('man_run', 'run'),
-      jump: findClip('man_jump', 'jump'),
-      runningJump: findClip('man_runningjump', 'runningjump')
-    };
+    const definitions = Object.fromEntries(
+      Object.entries(CLIP_SUFFIXES).map(([state, suffixes]) => [
+        state,
+        findAuthoredClip(gltf.animations, suffixes)
+      ])
+    );
 
-    for (const [name, clip] of Object.entries(definitions)) {
+    for (const [state, clip] of Object.entries(definitions)) {
       if (!clip) continue;
       const action = mixer.clipAction(clip);
-      if (name === 'jump' || name === 'runningJump') {
+      if (state === 'jump' || state === 'runningJump') {
         action.setLoop(THREE.LoopOnce, 1);
         action.clampWhenFinished = true;
       } else {
         action.setLoop(THREE.LoopRepeat, Infinity);
       }
-      actions[name] = action;
+      actions[state] = action;
     }
 
     loaded = true;
@@ -67,27 +100,67 @@ export function loadRealAvatar(THREE, playerGroup, { onLoad = () => {}, onError 
     onLoad({
       height: targetHeight,
       animationCount: gltf.animations.length,
-      availableAnimations: Object.keys(actions)
+      availableAnimations: Object.keys(actions),
+      materialSlots: [...materialsBySlot.keys()],
+      boneCount: bonesByName.size
     });
   }, undefined, error => {
     onError(error);
   });
 
-  function setState(state) {
+  function setState(state, { movementSpeed = 0, jumpDuration = 0 } = {}) {
     if (!loaded) return;
-    let actionName = state;
-    if (state === 'runningJump' && !actions.runningJump) actionName = 'jump';
+    const actionName = state === 'runningJump' && !actions.runningJump ? 'jump' : state;
     const nextAction = actions[actionName] || actions.idle || Object.values(actions)[0];
     if (!nextAction || nextAction === activeAction) return;
 
-    if (activeAction) activeAction.fadeOut(0.16);
-    nextAction.reset().fadeIn(0.16).play();
+    if (activeAction) activeAction.fadeOut(0.12);
+    nextAction.reset();
+
+    if (state === 'jump' || state === 'runningJump') {
+      const duration = Math.max(0.1, jumpDuration || 0.82);
+      nextAction.setEffectiveTimeScale(nextAction.getClip().duration / duration);
+    } else if (state === 'walk') {
+      nextAction.setEffectiveTimeScale(THREE.MathUtils.clamp(movementSpeed / 5.1, 0.85, 1.25));
+    } else if (state === 'run') {
+      nextAction.setEffectiveTimeScale(THREE.MathUtils.clamp(movementSpeed / 9.2, 0.85, 1.25));
+    } else {
+      nextAction.setEffectiveTimeScale(1);
+    }
+
+    nextAction.fadeIn(0.12).play();
     activeAction = nextAction;
+  }
+
+  function setColors(colors = {}) {
+    for (const [slot, value] of Object.entries(colors)) {
+      const materials = materialsBySlot.get(slot);
+      if (!materials || typeof value !== 'string') continue;
+      materials.forEach(material => {
+        material.color.set(value);
+        material.needsUpdate = true;
+      });
+    }
+  }
+
+  function attachAccessory(object, boneName = 'Head') {
+    const bone = bonesByName.get(String(boneName).toLowerCase());
+    if (!bone || !object?.isObject3D) return false;
+    bone.add(object);
+    return true;
   }
 
   return {
     get loaded() { return loaded; },
     setState,
+    setColors,
+    attachAccessory,
+    getCustomizationInfo() {
+      return {
+        colorSlots: [...materialsBySlot.keys()],
+        attachmentBones: [...bonesByName.keys()]
+      };
+    },
     update(deltaSeconds) {
       if (mixer) mixer.update(deltaSeconds);
     }

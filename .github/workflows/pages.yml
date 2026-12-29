@@ -28,7 +28,8 @@ jobs:
           node --check --input-type=module < src/character.mjs
           node --check --input-type=module < src/avatar-loader.mjs
           node --check --input-type=module < src/jump.mjs
-          node --test tests/movement.test.mjs tests/jump.test.mjs
+          node --check --input-type=module < src/animation-state.mjs
+          node --test tests/movement.test.mjs tests/jump.test.mjs tests/animation-state.test.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
