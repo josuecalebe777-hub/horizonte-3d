@@ -33,7 +33,12 @@
     <section class="game-panel" id="map-panel" aria-label="Mapa da cidade">
       <div class="panel-heading"><div><small>NAVEGAÇÃO</small><h2>Mapa da cidade</h2></div><button class="panel-close" data-close-panel aria-label="Fechar">×</button></div>
       <canvas id="mini-map" width="320" height="260"></canvas>
-      <div class="map-legend"><span><i class="player-key"></i>Você</span><span><i class="mall-key"></i>Shopping</span><span><i class="stadium-key"></i>Arena</span></div>
+      <div class="map-tools">
+        <button id="map-zoom-out" aria-label="Diminuir zoom do mapa">−</button>
+        <button id="map-center">CENTRALIZAR EM MIM</button>
+        <button id="map-zoom-in" aria-label="Aumentar zoom do mapa">+</button>
+      </div>
+      <div class="map-legend"><span><i class="player-key"></i>Você</span><span><i class="mall-key"></i>Shopping</span><span><i class="park-key"></i>Parque</span><span><i class="stadium-key"></i>Arena</span></div>
       <p class="panel-note">Mapa esquemático da área inicial; será expandido conforme os bairros forem construídos.</p>
     </section>
     <section class="game-panel" id="settings-panel" aria-label="Configurações gráficas e de câmera">
