@@ -372,8 +372,11 @@ try {
         blockX > district.minX && blockX < district.maxX &&
         blockZ > district.minZ && blockZ < district.maxZ
       );
+      // The center rows are the two primary avenues (x=0 and z=0).
+      // Do not generate building meshes or colliders on top of those roads.
+      const mainAvenueCorridor = bx === 0 || bz === 0;
       const centralCivicCore = Math.abs(bx) < 2 && Math.abs(bz) < 2;
-      if (reservedForSpecialDistrict || centralCivicCore) continue;
+      if (mainAvenueCorridor || reservedForSpecialDistrict || centralCivicCore) continue;
 
       const pattern = Math.floor(hash(bx + 30, bz + 30) * 3);
       const lots = pattern === 0
@@ -618,7 +621,8 @@ try {
     const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.58, 4, 8), skinMaterial);
     arm.position.set(side * 0.53, 1.48, 0); arm.rotation.z = side * 0.12; arm.castShadow = true; player.add(arm); arms.push(arm);
   }
-  player.position.set(0, terrainHeight(0, 25), 25);
+  // Spawn on the crossing of the two main avenues so every cardinal direction starts on a clear street.
+  player.position.set(0, terrainHeight(0, 0), 0);
   const gameInterface = createInterface({
     renderer,
     player,
